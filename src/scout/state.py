@@ -10,10 +10,12 @@ def merge_postings_by_id(
     existing: list[JobPosting],
     incoming: list[JobPosting],
 ) -> list[JobPosting]:
-    """Merge postings by ID, preserving order and updating existing entries."""
-    merged: dict[str, JobPosting] = {posting.id: posting for posting in existing}
+    """Merge postings by (source, id), preserving order and updating matches."""
+    merged: dict[tuple[str, str], JobPosting] = {
+        (posting.source, posting.id): posting for posting in existing
+    }
     for posting in incoming:
-        merged[posting.id] = posting
+        merged[(posting.source, posting.id)] = posting
     return list(merged.values())
 
 

@@ -121,6 +121,8 @@ class _FakeSource:
         self,
         request: HiringRequest,
         *,
+        distance: int | None = None,
+        max_days_old: int | None = None,
         max_pages: int | None = None,
     ) -> SourceSearchResult:
         if isinstance(self.outcome, Exception):

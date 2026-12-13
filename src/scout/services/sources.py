@@ -18,6 +18,8 @@ class SourceSearchResult:
     pages_fetched: int
     api_calls_used: int
     cache_hits: int
+    skipped_malformed: int = 0
+    warnings: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
 
     @property
@@ -36,6 +38,8 @@ class JobSource(Protocol):
         self,
         request: HiringRequest,
         *,
+        distance: int | None = None,
+        max_days_old: int | None = None,
         max_pages: int | None = None,
     ) -> SourceSearchResult: ...
 
@@ -61,6 +65,8 @@ def fetch_with_fallback(
     sources: Mapping[str, JobSource],
     source_order: Sequence[str],
     *,
+    distance: int | None = None,
+    max_days_old: int | None = None,
     max_pages: int | None = None,
 ) -> FallbackFetchResult:
     """Try configured sources in order until one yields postings."""
@@ -73,7 +79,12 @@ def fetch_with_fallback(
             continue
 
         try:
-            result = source.search_request(request, max_pages=max_pages)
+            result = source.search_request(
+                request,
+                distance=distance,
+                max_days_old=max_days_old,
+                max_pages=max_pages,
+            )
         except Exception as exc:
             skipped.append(
                 SourceSkip(source=name, reason=f"{type(exc).__name__}: {exc}")

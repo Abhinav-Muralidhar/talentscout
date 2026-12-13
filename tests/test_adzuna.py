@@ -348,8 +348,11 @@ def test_call_cap_counts_retries_but_not_cache_hits(tmp_path: Path) -> None:
         second = client.search(country="in", what="Data Analyst", where="Bengaluru")
 
         assert first.api_calls_used == 2
+        assert first.cache_hits == 0
+        assert second.api_calls_used == 0
         assert second.cache_hits == 1
         assert client.api_calls_used == 2
+        assert client.cache_hits == 1
 
         with pytest.raises(AdzunaCallCapError):
             client.search(country="in", what="Data Engineer", where="Bengaluru")
@@ -401,3 +404,102 @@ def test_pagination_stops_when_results_exhausted() -> None:
     ]
     assert result.pages_fetched == 2
     assert [posting.id for posting in result.postings] == ["1", "2", "3"]
+
+
+def test_adzuna_skips_malformed_jobs_and_raises_if_all_malformed() -> None:
+    def mixed_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "count": 2,
+                "results": [
+                    {"id": "", "title": "Missing ID"},
+                    _sample_job("good_1", include_salary=False),
+                ],
+            },
+        )
+
+    with AdzunaClient(
+        app_id=SECRET_ID,
+        app_key=SECRET_KEY,
+        transport=httpx.MockTransport(mixed_handler),
+    ) as client:
+        result = client.search(country="in", what="Data Analyst")
+
+    assert [p.id for p in result.postings] == ["good_1"]
+    assert result.skipped_malformed == 1
+    assert any("Skipped 1 malformed Adzuna job(s)." in w for w in result.warnings)
+
+    def all_bad_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"count": 2, "results": [{"id": "1"}, {"title": "No ID"}]},
+        )
+
+    with AdzunaClient(
+        app_id=SECRET_ID,
+        app_key=SECRET_KEY,
+        transport=httpx.MockTransport(all_bad_handler),
+    ) as client:
+        with pytest.raises(AdzunaRequestError, match="All 2 items"):
+            client.search(country="in", what="Data Analyst")
+
+
+def test_adzuna_later_page_failure_returns_earlier_results_with_warning() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search/1"):
+            return httpx.Response(
+                200,
+                json={"count": 4, "results": [_sample_job("p1_1"), _sample_job("p1_2")]},
+            )
+        return httpx.Response(500, json={"error": "server boom"})
+
+    config = ScoutConfig(results_per_page=2, max_pages_per_query=3, max_retries=0)
+    with AdzunaClient(
+        app_id=SECRET_ID,
+        app_key=SECRET_KEY,
+        config=config,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        result = client.search(country="in", what="Data Analyst")
+
+    assert [p.id for p in result.postings] == ["p1_1", "p1_2"]
+    assert result.pages_fetched == 1
+    assert len(result.warnings) == 1
+    assert "page 2" in result.warnings[0]
+
+
+def test_adzuna_default_50_per_page_max_days_old_and_optional_distance() -> None:
+    from scout.schemas import HiringRequest
+
+    seen_params: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_params.append(dict(request.url.params))
+        return httpx.Response(200, json={"count": 0, "results": []})
+
+    with AdzunaClient(
+        app_id=SECRET_ID,
+        app_key=SECRET_KEY,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        req_state = HiringRequest(
+            role="Data Analyst",
+            country="in",
+            location="Karnataka",
+            location_scope="state",
+        )
+        client.search_request(req_state, distance=None, max_days_old=7)
+        req_city = HiringRequest(
+            role="Data Analyst",
+            country="in",
+            location="Bengaluru",
+            location_scope="city",
+        )
+        client.search_request(req_city, distance=50, max_days_old=14)
+
+    assert seen_params[0]["results_per_page"] == "50"
+    assert seen_params[0]["max_days_old"] == "7"
+    assert "distance" not in seen_params[0]
+    assert seen_params[1]["distance"] == "50"
+    assert seen_params[1]["max_days_old"] == "14"

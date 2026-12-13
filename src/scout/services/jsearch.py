@@ -51,6 +51,39 @@ class JSearchRequestError(JSearchError):
     """Raised for invalid inputs, non-retryable 4xx, or malformed payloads."""
 
 
+def map_max_days_old_to_date_posted(max_days_old: int) -> tuple[str, str | None]:
+    """Map max_days_old to JSearch date_posted, warning when bucket is wider."""
+    if max_days_old < 1:
+        raise JSearchRequestError("JSearch max_days_old must be >= 1.")
+    if max_days_old == 1:
+        return "today", None
+    if max_days_old <= 3:
+        warning = (
+            None
+            if max_days_old == 3
+            else f"Requested max_days_old={max_days_old} mapped to wider JSearch date_posted='3days' bucket (up to 3 days)."
+        )
+        return "3days", warning
+    if max_days_old <= 7:
+        warning = (
+            None
+            if max_days_old == 7
+            else f"Requested max_days_old={max_days_old} mapped to wider JSearch date_posted='week' bucket (up to 7 days)."
+        )
+        return "week", warning
+    if max_days_old <= 30:
+        warning = (
+            None
+            if max_days_old == 30
+            else f"Requested max_days_old={max_days_old} mapped to wider JSearch date_posted='month' bucket (up to 30 days)."
+        )
+        return "month", warning
+    return (
+        "all",
+        f"Requested max_days_old={max_days_old} mapped to unbounded JSearch date_posted='all' bucket.",
+    )
+
+
 def validate_jsearch_payload(payload: Mapping[str, Any]) -> None:
     """Validate that a JSearch /search-v2 response has data.jobs and optional cursor."""
     data = payload.get("data")
@@ -320,9 +353,24 @@ class JSearchClient:
         cursor: str | None = None,
         work_from_home: bool | None = None,
         date_posted: str | None = None,
+        max_days_old: int | None = None,
         max_pages: int | None = None,
     ) -> SourceSearchResult:
         """Paginate via data.cursor on /search-v2 and adapt data.jobs into JobPostings."""
+        if date_posted is not None and max_days_old is not None:
+            raise JSearchRequestError(
+                "Pass either date_posted or max_days_old, not both."
+            )
+
+        warnings: list[str] = []
+        effective_date_posted = date_posted
+        if max_days_old is not None:
+            effective_date_posted, bucket_warning = map_max_days_old_to_date_posted(
+                max_days_old
+            )
+            if bucket_warning:
+                warnings.append(bucket_warning)
+
         page_limit = max_pages or self._config.max_pages_per_query
         credits_before = self._credits_used
         hits_before = self._cache_hits
@@ -330,35 +378,63 @@ class JSearchClient:
         postings: list[JobPosting] = []
         total_matches: int | None = None
         pages_fetched = 0
+        skipped_malformed = 0
         current_cursor = cursor
         seen_cursors: set[str] = set()
 
-        for _ in range(page_limit):
-            payload = self.fetch_page_raw(
-                query=query,
-                country=country,
-                cursor=current_cursor,
-                work_from_home=work_from_home,
-                date_posted=date_posted,
-            )
-            pages_fetched += 1
+        for page_index in range(1, page_limit + 1):
+            try:
+                payload = self.fetch_page_raw(
+                    query=query,
+                    country=country,
+                    cursor=current_cursor,
+                    work_from_home=work_from_home,
+                    date_posted=effective_date_posted,
+                )
 
-            if total_matches is None:
-                total_matches = _extract_total_matches(payload)
+                if total_matches is None:
+                    total_matches = _extract_total_matches(payload)
 
-            raw_items = payload["data"]["jobs"]
-            if not raw_items:
+                raw_items = payload["data"]["jobs"]
+                if not raw_items:
+                    pages_fetched += 1
+                    break
+
+                page_postings: list[JobPosting] = []
+                page_skipped = 0
+                for raw_job in raw_items:
+                    if not isinstance(raw_job, Mapping):
+                        page_skipped += 1
+                        continue
+                    try:
+                        page_postings.append(adapt_jsearch_job(raw_job))
+                    except (JSearchRequestError, ValueError):
+                        page_skipped += 1
+
+                if not page_postings:
+                    raise JSearchRequestError(
+                        f"All {page_skipped} items on JSearch page {page_index} were malformed."
+                    )
+
+                postings.extend(page_postings)
+                skipped_malformed += page_skipped
+                pages_fetched += 1
+
+                next_cursor = _extract_cursor(payload)
+                if not next_cursor or next_cursor in seen_cursors:
+                    break
+                seen_cursors.add(next_cursor)
+                current_cursor = next_cursor
+            except JSearchError as exc:
+                if pages_fetched == 0:
+                    raise
+                warnings.append(
+                    f"Stopped JSearch pagination on page {page_index} ({type(exc).__name__}: {exc}); returning {len(postings)} earlier postings."
+                )
                 break
 
-            for raw_job in raw_items:
-                if isinstance(raw_job, Mapping):
-                    postings.append(adapt_jsearch_job(raw_job))
-
-            next_cursor = _extract_cursor(payload)
-            if not next_cursor or next_cursor in seen_cursors:
-                break
-            seen_cursors.add(next_cursor)
-            current_cursor = next_cursor
+        if skipped_malformed > 0:
+            warnings.append(f"Skipped {skipped_malformed} malformed JSearch job(s).")
 
         credits_delta = self._credits_used - credits_before
         hits_delta = self._cache_hits - hits_before
@@ -368,8 +444,10 @@ class JSearchClient:
             total_matches=total_matches,
             from_cache=(credits_delta == 0 and hits_delta > 0),
             pages_fetched=pages_fetched,
-            api_calls_used=self._credits_used,
-            cache_hits=self._cache_hits,
+            api_calls_used=credits_delta,
+            cache_hits=hits_delta,
+            skipped_malformed=skipped_malformed,
+            warnings=warnings,
             assumptions=[],
         )
 
@@ -377,6 +455,8 @@ class JSearchClient:
         self,
         request: HiringRequest,
         *,
+        distance: int | None = None,
+        max_days_old: int | None = None,
         max_pages: int | None = None,
     ) -> SourceSearchResult:
         """Execute a HiringRequest via the common JobSource interface."""
@@ -387,5 +467,6 @@ class JSearchClient:
             query=query,
             country=request.country,
             work_from_home=work_from_home,
+            max_days_old=max_days_old,
             max_pages=max_pages,
         )

@@ -293,6 +293,7 @@ class AdzunaClient:
         page: int = 1,
         results_per_page: int | None = None,
         distance: int | None = None,
+        max_days_old: int | None = None,
         salary_min: float | None = None,
         salary_max: float | None = None,
     ) -> dict[str, Any]:
@@ -300,6 +301,8 @@ class AdzunaClient:
         normalized_country = self._validate_country(country)
         if page < 1:
             raise ValueError("Adzuna page number must be >= 1.")
+        if max_days_old is not None and max_days_old < 1:
+            raise AdzunaRequestError("Adzuna max_days_old must be >= 1.")
 
         per_page = results_per_page or self._config.results_per_page
         endpoint = f"{ADZUNA_BASE_URL}/{normalized_country}/search/{page}"
@@ -314,6 +317,8 @@ class AdzunaClient:
             query_params["where"] = where
         if distance is not None:
             query_params["distance"] = distance
+        if max_days_old is not None:
+            query_params["max_days_old"] = max_days_old
         if salary_min is not None:
             query_params["salary_min"] = salary_min
         if salary_max is not None:
@@ -339,6 +344,7 @@ class AdzunaClient:
         what: str,
         where: str | None = None,
         distance: int | None = None,
+        max_days_old: int | None = None,
         results_per_page: int | None = None,
         max_pages: int | None = None,
         salary_min: float | None = None,
@@ -355,42 +361,72 @@ class AdzunaClient:
         postings: list[JobPosting] = []
         total_matches: int | None = None
         pages_fetched = 0
+        skipped_malformed = 0
+        warnings: list[str] = []
 
         for page in range(1, page_limit + 1):
-            payload = self.fetch_page_raw(
-                country=normalized_country,
-                what=what,
-                where=where,
-                page=page,
-                results_per_page=per_page,
-                distance=distance,
-                salary_min=salary_min,
-                salary_max=salary_max,
-            )
-            pages_fetched += 1
+            try:
+                payload = self.fetch_page_raw(
+                    country=normalized_country,
+                    what=what,
+                    where=where,
+                    page=page,
+                    results_per_page=per_page,
+                    distance=distance,
+                    max_days_old=max_days_old,
+                    salary_min=salary_min,
+                    salary_max=salary_max,
+                )
 
-            raw_count = payload.get("count")
-            if isinstance(raw_count, int) and total_matches is None:
-                total_matches = raw_count
+                raw_count = payload.get("count")
+                if isinstance(raw_count, int) and total_matches is None:
+                    total_matches = raw_count
 
-            raw_results = payload.get("results") or []
-            if not isinstance(raw_results, list) or not raw_results:
-                break
+                raw_results = payload["results"]
+                if not raw_results:
+                    pages_fetched += 1
+                    break
 
-            for raw_job in raw_results:
-                if isinstance(raw_job, Mapping):
-                    postings.append(
-                        adapt_adzuna_job(
-                            raw_job,
-                            country=normalized_country,
-                            infer_salary_metadata=infer_salary_metadata,
+                page_postings: list[JobPosting] = []
+                page_skipped = 0
+                for raw_job in raw_results:
+                    if not isinstance(raw_job, Mapping):
+                        page_skipped += 1
+                        continue
+                    try:
+                        page_postings.append(
+                            adapt_adzuna_job(
+                                raw_job,
+                                country=normalized_country,
+                                infer_salary_metadata=infer_salary_metadata,
+                            )
                         )
+                    except (AdzunaRequestError, ValueError):
+                        page_skipped += 1
+
+                if not page_postings:
+                    raise AdzunaRequestError(
+                        f"All {page_skipped} items on Adzuna page {page} were malformed."
                     )
 
-            if len(raw_results) < per_page:
+                postings.extend(page_postings)
+                skipped_malformed += page_skipped
+                pages_fetched += 1
+
+                if len(raw_results) < per_page:
+                    break
+                if total_matches is not None and len(postings) + skipped_malformed >= total_matches:
+                    break
+            except AdzunaError as exc:
+                if pages_fetched == 0:
+                    raise
+                warnings.append(
+                    f"Stopped Adzuna pagination on page {page} ({type(exc).__name__}: {exc}); returning {len(postings)} earlier postings."
+                )
                 break
-            if total_matches is not None and len(postings) >= total_matches:
-                break
+
+        if skipped_malformed > 0:
+            warnings.append(f"Skipped {skipped_malformed} malformed Adzuna job(s).")
 
         calls_delta = self._api_calls_used - calls_before
         hits_delta = self._cache_hits - hits_before
@@ -401,8 +437,10 @@ class AdzunaClient:
             total_matches=total_matches,
             from_cache=(calls_delta == 0 and hits_delta > 0),
             pages_fetched=pages_fetched,
-            api_calls_used=self._api_calls_used,
-            cache_hits=self._cache_hits,
+            api_calls_used=calls_delta,
+            cache_hits=hits_delta,
+            skipped_malformed=skipped_malformed,
+            warnings=warnings,
             assumptions=assumptions,
         )
 
@@ -410,6 +448,8 @@ class AdzunaClient:
         self,
         request: HiringRequest,
         *,
+        distance: int | None = None,
+        max_days_old: int | None = None,
         max_pages: int | None = None,
     ) -> SourceSearchResult:
         """Execute a HiringRequest via the common JobSource interface."""
@@ -417,6 +457,7 @@ class AdzunaClient:
             country=request.country,
             what=request.role,
             where=request.location,
-            distance=self._config.default_search_radius_km,
+            distance=distance,
+            max_days_old=max_days_old,
             max_pages=max_pages,
         )

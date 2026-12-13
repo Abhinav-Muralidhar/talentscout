@@ -1,6 +1,6 @@
 """Pydantic data models for requests and normalized job postings."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -33,6 +33,7 @@ class HiringRequest(BaseModel):
     role: str = Field(min_length=1)
     country: str = Field(min_length=2, max_length=2)
     location: str = Field(min_length=1)
+    location_scope: Literal["city", "state", "country"] | None = None
     seniority: str | None = None
     work_mode: str | None = None
     currency: str | None = None

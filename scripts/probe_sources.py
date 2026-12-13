@@ -219,7 +219,6 @@ def main() -> None:
         max_retries=0,
         max_timeout_retries=0,
         adzuna_already_used=already_used,
-        results_per_page=20,
     )
     ledger = UsageLedger(config.usage_ledger_path)
     secrets = tuple(s for s in (app_id, app_key, jsearch_key) if s)

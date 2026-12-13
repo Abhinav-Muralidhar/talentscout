@@ -9,9 +9,10 @@ from scout.services.cache import FileCache, build_cache_key
 from scout.state import GraphState, merge_postings_by_id
 
 
-def _posting(job_id: str, title: str = "Data Analyst") -> JobPosting:
+def _posting(job_id: str, title: str = "Data Analyst", source: str = "adzuna") -> JobPosting:
     return JobPosting(
         id=job_id,
+        source=source,
         title=title,
         location="Bengaluru",
         url=f"https://example.com/{job_id}",
@@ -49,15 +50,23 @@ def test_corrupted_cache_file_is_cache_miss(tmp_path: Path) -> None:
     assert cache.get(key) is None
 
 
-def test_merge_postings_by_id_preserves_order_and_updates() -> None:
-    existing = [_posting("1", "Analyst v1"), _posting("2", "BI Analyst")]
-    incoming = [_posting("1", "Analyst v2"), _posting("3", "Product Analyst")]
+def test_merge_postings_by_source_and_id_preserves_order_and_updates() -> None:
+    existing = [
+        _posting("1", "Analyst v1", source="adzuna"),
+        _posting("2", "BI Analyst", source="adzuna"),
+    ]
+    incoming = [
+        _posting("1", "Analyst v2", source="adzuna"),
+        _posting("1", "JSearch Analyst", source="jsearch"),
+        _posting("3", "Product Analyst", source="adzuna"),
+    ]
 
     merged = merge_postings_by_id(existing, incoming)
-    assert [(p.id, p.title) for p in merged] == [
-        ("1", "Analyst v2"),
-        ("2", "BI Analyst"),
-        ("3", "Product Analyst"),
+    assert [(p.source, p.id, p.title) for p in merged] == [
+        ("adzuna", "1", "Analyst v2"),
+        ("adzuna", "2", "BI Analyst"),
+        ("jsearch", "1", "JSearch Analyst"),
+        ("adzuna", "3", "Product Analyst"),
     ]
 
 

@@ -21,18 +21,19 @@ def _composite_key(posting: JobPosting) -> tuple[str, str, str]:
 
 
 def dedupe_postings(postings: Sequence[JobPosting]) -> list[JobPosting]:
-    """Deduplicate postings first by ID, then by (title, company, location)."""
-    seen_ids: set[str] = set()
+    """Deduplicate postings first by (source, id), then by (title, company, location)."""
+    seen_source_ids: set[tuple[str, str]] = set()
     seen_composites: set[tuple[str, str, str]] = set()
     unique: list[JobPosting] = []
 
     for posting in postings:
-        if posting.id in seen_ids:
+        source_id = (posting.source, posting.id)
+        if source_id in seen_source_ids:
             continue
         composite = _composite_key(posting)
         if composite in seen_composites:
             continue
-        seen_ids.add(posting.id)
+        seen_source_ids.add(source_id)
         seen_composites.add(composite)
         unique.append(posting)
 

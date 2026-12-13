@@ -265,9 +265,14 @@ def test_jsearch_credit_cap_cache_and_persisted_usage(tmp_path: Path) -> None:
 
         assert first.from_cache is False
         assert first.api_calls_used == 1
+        assert first.cache_hits == 0
         assert cached.from_cache is True
+        assert cached.api_calls_used == 0
         assert cached.cache_hits == 1
-        assert second.api_calls_used == 2
+        assert second.api_calls_used == 1
+        assert second.cache_hits == 0
+        assert client_one.credits_used == 2
+        assert client_one.cache_hits == 1
         with pytest.raises(JSearchCreditCapError):
             client_one.search(query="ML Engineer in Bangalore", country="in")
 
@@ -364,3 +369,98 @@ def test_jsearch_auth_401_403_rate_limit_and_timeout_retry_no_key_leak(
     assert SECRET_JSEARCH_KEY not in err_text
     assert SECRET_JSEARCH_KEY not in tb_text
     assert SECRET_JSEARCH_KEY not in caplog.text
+
+
+def test_jsearch_skips_malformed_jobs_and_raises_if_all_malformed() -> None:
+    def mixed_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json=_jsearch_page(
+                [
+                    {"job_id": "bad_only"},
+                    _sample_jsearch_job("good_1"),
+                ]
+            ),
+        )
+
+    with JSearchClient(
+        api_key=SECRET_JSEARCH_KEY,
+        transport=httpx.MockTransport(mixed_handler),
+    ) as client:
+        result = client.search(query="Data Analyst in Bangalore", country="in")
+
+    assert [p.id for p in result.postings] == ["good_1"]
+    assert result.skipped_malformed == 1
+    assert any("Skipped 1 malformed JSearch job(s)." in w for w in result.warnings)
+
+    def all_bad_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=_jsearch_page([{"job_id": "missing_title"}]))
+
+    with JSearchClient(
+        api_key=SECRET_JSEARCH_KEY,
+        transport=httpx.MockTransport(all_bad_handler),
+    ) as client:
+        with pytest.raises(JSearchRequestError, match="All 1 items"):
+            client.search(query="Data Analyst in Bangalore", country="in")
+
+
+def test_jsearch_later_page_failure_returns_earlier_results_with_warning() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "cursor" not in request.url.params:
+            return httpx.Response(
+                200,
+                json=_jsearch_page([_sample_jsearch_job("p1_1")], cursor="page2_cur"),
+            )
+        return httpx.Response(502, json={"message": "bad gateway"})
+
+    config = ScoutConfig(max_pages_per_query=3, max_retries=0)
+    with JSearchClient(
+        api_key=SECRET_JSEARCH_KEY,
+        config=config,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        result = client.search(query="Data Analyst in Bangalore", country="in")
+
+    assert [p.id for p in result.postings] == ["p1_1"]
+    assert result.pages_fetched == 1
+    assert len(result.warnings) == 1
+    assert "page 2" in result.warnings[0]
+
+
+@pytest.mark.parametrize(
+    ("max_days_old", "expected_bucket", "expect_warning"),
+    [
+        (1, "today", False),
+        (2, "3days", True),
+        (3, "3days", False),
+        (5, "week", True),
+        (7, "week", False),
+        (14, "month", True),
+        (30, "month", False),
+        (45, "all", True),
+    ],
+)
+def test_jsearch_max_days_old_mapping_and_wider_bucket_warning(
+    max_days_old: int,
+    expected_bucket: str,
+    expect_warning: bool,
+) -> None:
+    seen_date_posted: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_date_posted.append(request.url.params["date_posted"])
+        return httpx.Response(200, json=_jsearch_page([_sample_jsearch_job("j1")]))
+
+    with JSearchClient(
+        api_key=SECRET_JSEARCH_KEY,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        req = HiringRequest(role="Data Analyst", country="in", location="Bangalore")
+        result = client.search_request(req, distance=50, max_days_old=max_days_old)
+
+    assert seen_date_posted == [expected_bucket]
+    if expect_warning:
+        assert len(result.warnings) == 1
+        assert expected_bucket in result.warnings[0]
+    else:
+        assert result.warnings == []
