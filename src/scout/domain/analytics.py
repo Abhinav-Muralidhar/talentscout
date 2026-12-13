@@ -435,6 +435,16 @@ def compute_market_analysis(
     )
     top_skills = [s for s in all_skills if s.posting_count >= 2][:10]
 
+    per_posting_skills: list[dict[str, Any]] = []
+    seen_skill_pids: set[tuple[str, str]] = set()
+    for batch in sorted(skill_batches, key=lambda b: b.batch_index):
+        for item in batch.posting_skills:
+            pid = (item.source, item.id)
+            if pid in seen_skill_pids:
+                continue
+            seen_skill_pids.add(pid)
+            per_posting_skills.append(item.model_dump())
+
     demand_confidence = confidence_for_n(relevant_count)
     skills_confidence = confidence_for_n(full_descriptions_analysed)
     salary_confidence = confidence_for_n(salary.sample_size)
@@ -572,6 +582,7 @@ def compute_market_analysis(
         "top_employers": [emp.model_dump() for emp in top_employers],
         "distinct_employers": distinct_employers,
         "top_skills": [s.model_dump() for s in top_skills],
+        "per_posting_skills": per_posting_skills,
         "salary": salary.model_dump(),
         "recommendations": recommendations.model_dump(),
         "metric_registry": metric_registry,

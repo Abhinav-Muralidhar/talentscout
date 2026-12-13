@@ -12,6 +12,7 @@ from scout.schemas import (
     MarketBrief,
     NarrativeDraft,
     NarrativeInsight,
+    PostingSkills,
     RecencyStats,
     Recommendations,
     RunNotes,
@@ -93,12 +94,21 @@ def _template_insight_for_key(
             f"disclosure {sal['disclosure_share_pct']}%)."
         )
     elif metric_key == "skills.top_1":
-        top_skill = analysis["top_skills"][0]
+        top_skills = analysis["top_skills"]
+        top_skill = top_skills[0]
         full_n = analysis["full_descriptions_analysed"]
-        text = (
-            f"Most frequent skill across {full_n} full description(s) is "
-            f"{top_skill['skill']} ({top_skill['posting_count']}/{full_n}, {top_skill['share_pct']}%)."
-        )
+        tied = [s for s in top_skills if s["posting_count"] == top_skill["posting_count"]]
+        if len(tied) >= 2:
+            names = ", ".join(s["skill"] for s in tied)
+            text = (
+                f"{names} each appear in {top_skill['share_pct']}% "
+                f"({top_skill['posting_count']}/{full_n}) of full description(s)."
+            )
+        else:
+            text = (
+                f"Most frequent skill across {full_n} full description(s) is "
+                f"{top_skill['skill']} ({top_skill['posting_count']}/{full_n}, {top_skill['share_pct']}%)."
+            )
     elif metric_key == "employers.top_1":
         emp = analysis["top_employers"][0]
         text = (
@@ -357,7 +367,7 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
             "## Run Notes",
             f"- **Postings collected / deduped / analysed:** {brief.run_notes.postings_collected} / {brief.run_notes.postings_deduped} / {brief.run_notes.postings_analysed}",
             f"- **Full descriptions analysed / snippets excluded:** {brief.run_notes.full_descriptions_analysed} / {brief.run_notes.snippet_only_excluded}",
-            f"- **Truncated descriptions / failed skill batches:** {brief.run_notes.truncated_descriptions} / {brief.run_notes.failed_skill_batches}",
+            f"- **Truncated descriptions / failed skill batches / missing skill postings:** {brief.run_notes.truncated_descriptions} / {brief.run_notes.failed_skill_batches} / {brief.run_notes.missing_skill_postings}",
             f"- **Models used:** {brief.run_notes.models_used or ['none']}",
         ]
     )
@@ -428,6 +438,10 @@ def build_market_brief_model(
         outlook_reason=outlook_reason,
         executive_summary=executive_summary,
         top_skills=[SkillStat(**item) for item in analysis.get("top_skills") or []],
+        per_posting_skills=[
+            PostingSkills(**item)
+            for item in analysis.get("per_posting_skills") or []
+        ],
         top_employers=[
             EmployerStat(**item) for item in analysis.get("top_employers") or []
         ],

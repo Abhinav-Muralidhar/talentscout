@@ -28,6 +28,13 @@ def make_analyse_node(
         eligible_full = sum(1 for p in relevant if is_full_description(p, config))
         snippet_excluded = len(relevant) - eligible_full
         truncated_total = sum(batch.truncated_count for batch in skill_batches)
+        missing_skill_posting_ids: list[str] = []
+        seen_missing_ids: set[str] = set()
+        for batch in sorted(skill_batches, key=lambda b: b.batch_index):
+            for missing_id in batch.missing_postings:
+                if missing_id not in seen_missing_ids:
+                    seen_missing_ids.add(missing_id)
+                    missing_skill_posting_ids.append(missing_id)
         search_plan = state.get("search_plan")
         date_window_broadened = (
             search_plan is not None
@@ -75,12 +82,19 @@ def make_analyse_node(
             new_assumptions.append(
                 f"{len(failed_batches)} skill extraction batch(es) failed and were excluded from skill counts."
             )
+        if missing_skill_posting_ids:
+            new_assumptions.append(
+                f"Excluded {len(missing_skill_posting_ids)} posting(s) missing from skill extraction after 1 retry "
+                "from the skill denominator."
+            )
 
         analysis_payload = {
             **analysis,
             "postings_collected": len(all_postings),
             "postings_deduped": len(deduped),
             "snippet_only_excluded": snippet_excluded,
+            "missing_skill_postings": len(missing_skill_posting_ids),
+            "missing_skill_posting_ids": missing_skill_posting_ids,
             "truncated_descriptions": truncated_total,
             "failed_skill_batches": len(failed_batches),
         }

@@ -99,7 +99,7 @@ class ScoutConfig:
     min_description_length: int = 40
     adzuna_snippet_max_length: int = 500
     max_description_chars_for_llm: int = 6000
-    skill_batch_size: int = 10
+    skill_batch_size: int = 5
     skill_max_concurrency: int = 3
     outlook_min_evidenced_postings: int = 10
     outlook_stale_days: int = 21

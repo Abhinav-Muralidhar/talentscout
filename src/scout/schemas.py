@@ -148,10 +148,19 @@ class PostingSkills(BaseModel):
     skills: list[str] = Field(default_factory=list)
 
 
+class ExtractedPostingSkills(BaseModel):
+    """Structured LLM skill extraction item keyed by a short per-batch ID."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    key: str = Field(min_length=1)
+    skills: list[str] = Field(default_factory=list)
+
+
 class SkillBatchOutput(BaseModel):
     """Structured LLM output for a batch of posting skill extractions."""
 
-    items: list[PostingSkills] = Field(default_factory=list)
+    items: list[ExtractedPostingSkills] = Field(default_factory=list)
 
 
 class SkillBatchResult(BaseModel):
@@ -159,6 +168,7 @@ class SkillBatchResult(BaseModel):
 
     batch_index: int = Field(ge=0)
     posting_skills: list[PostingSkills] = Field(default_factory=list)
+    missing_postings: list[str] = Field(default_factory=list)
     full_descriptions_analysed: int = Field(default=0, ge=0)
     truncated_count: int = Field(default=0, ge=0)
     model_used: str = ""
@@ -263,6 +273,8 @@ class RunNotes(BaseModel):
     postings_analysed: int = Field(default=0, ge=0)
     full_descriptions_analysed: int = Field(default=0, ge=0)
     snippet_only_excluded: int = Field(default=0, ge=0)
+    missing_skill_postings: int = Field(default=0, ge=0)
+    missing_skill_posting_ids: list[str] = Field(default_factory=list)
     failed_skill_batches: int = Field(default=0, ge=0)
     truncated_descriptions: int = Field(default=0, ge=0)
     assumptions: list[str] = Field(default_factory=list)
@@ -288,6 +300,7 @@ class MarketBrief(BaseModel):
     outlook_reason: str
     executive_summary: str
     top_skills: list[SkillStat] = Field(default_factory=list)
+    per_posting_skills: list[PostingSkills] = Field(default_factory=list)
     top_employers: list[EmployerStat] = Field(default_factory=list)
     recency: RecencyStats
     salary: SalaryStats

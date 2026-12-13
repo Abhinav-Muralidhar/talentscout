@@ -120,6 +120,7 @@ def test_data_analyst_bangalore_does_not_ask_anything_and_fresh_clients(
         "search:",
         "filter:",
         "extract_skills_batch",
+        "extract_skills_batch",
         "analyse:",
         "brief:",
     ]

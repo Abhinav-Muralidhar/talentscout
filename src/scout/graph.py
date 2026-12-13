@@ -40,6 +40,7 @@ _ALLOWED_MSGPACK_MODULES: list[tuple[str, str]] = [
     ("scout.schemas", "SearchPlan"),
     ("scout.schemas", "ClarificationTurn"),
     ("scout.schemas", "PostingSkills"),
+    ("scout.schemas", "ExtractedPostingSkills"),
     ("scout.schemas", "SkillBatchResult"),
     ("scout.schemas", "SkillStat"),
     ("scout.schemas", "EmployerStat"),

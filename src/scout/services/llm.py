@@ -16,9 +16,9 @@ from scout.config import SUPPORTED_COUNTRIES, ScoutConfig
 from scout.schemas import (
     AssessmentOutput,
     BroadenSuggestions,
+    ExtractedPostingSkills,
     NarrativeDraft,
     NarrativeInsight,
-    PostingSkills,
     SkillBatchOutput,
     TitleRelevanceBatch,
     TitleRelevanceDecision,
@@ -480,18 +480,18 @@ def _default_broaden(prompt_text: str) -> BroadenSuggestions:
 def _default_skills_batch(prompt_text: str) -> SkillBatchOutput:
     match = re.search(r"POSTINGS_JSON:\s*(\[.*\])", prompt_text, re.DOTALL)
     postings = json.loads(match.group(1)) if match else []
-    results: list[PostingSkills] = []
-    for item in postings:
+    results: list[ExtractedPostingSkills] = []
+    for idx, item in enumerate(postings, start=1):
         text = f"{item.get('title', '')} {item.get('description', '')}".lower()
         found = [
             skill
             for skill in _FAKE_SKILL_CANDIDATES
             if re.search(rf"(?<![a-z0-9]){re.escape(skill)}(?![a-z0-9])", text)
         ]
+        batch_key = str(item.get("key") or f"p{idx}")
         results.append(
-            PostingSkills(
-                source=str(item["source"]),
-                id=str(item["id"]),
+            ExtractedPostingSkills(
+                key=batch_key,
                 skills=found,
             )
         )
@@ -536,12 +536,21 @@ def _default_narrative(prompt_text: str) -> NarrativeDraft:
         if top_skills:
             s0 = top_skills[0]
             full_n = registry["skills.top_1"]["n"]
+            tied = [s for s in top_skills if s["posting_count"] == s0["posting_count"]]
+            if len(tied) >= 2:
+                names = ", ".join(s["skill"] for s in tied)
+                skill_text = (
+                    f"{names} each appear in {s0['share_pct']}% "
+                    f"({s0['posting_count']}/{full_n}) of full descriptions."
+                )
+            else:
+                skill_text = (
+                    f"Top skill across full descriptions is {s0['skill']} "
+                    f"({s0['posting_count']}/{full_n}, {s0['share_pct']}%)."
+                )
             insights.append(
                 NarrativeInsight(
-                    text=(
-                        f"Top skill across full descriptions is {s0['skill']} "
-                        f"({s0['posting_count']}/{full_n}, {s0['share_pct']}%)."
-                    ),
+                    text=skill_text,
                     metric_key="skills.top_1",
                 )
             )

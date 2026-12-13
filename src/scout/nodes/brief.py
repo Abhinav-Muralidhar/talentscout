@@ -77,6 +77,8 @@ def make_brief_node(
             "Rules:\n"
             "- Every insight must cite a metric_key from metric_registry.\n"
             "- Any number in your insight text must exactly match allowed_numbers for that metric_key.\n"
+            '- Format money as "<CURRENCY> <AMOUNT>" with commas and no decimals (e.g., "INR 825,000").\n'
+            '- When citing tied skills, write "each appear in X%" rather than "share a X% posting rate".\n'
             "- Never invent numbers, percentages, or claims about talent supply.\n"
             f"METRICS_JSON: {json.dumps(prompt_metrics, ensure_ascii=False)}"
         )
@@ -123,6 +125,8 @@ def make_brief_node(
             postings_analysed=int(analysis.get("relevant_count") or 0),
             full_descriptions_analysed=int(analysis.get("full_descriptions_analysed") or 0),
             snippet_only_excluded=int(analysis.get("snippet_only_excluded") or 0),
+            missing_skill_postings=int(analysis.get("missing_skill_postings") or 0),
+            missing_skill_posting_ids=list(analysis.get("missing_skill_posting_ids") or []),
             failed_skill_batches=int(analysis.get("failed_skill_batches") or 0),
             truncated_descriptions=int(analysis.get("truncated_descriptions") or 0),
             assumptions=all_assumptions,

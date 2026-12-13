@@ -118,6 +118,106 @@ def test_over_200_postings_send_fanout_truncation_and_failed_batch(tmp_path: Pat
     assert any("Excluded 20 snippet-only" in a for a in brief.run_notes.assumptions)
     assert Path(final_state["output_paths"]["json"]).exists()
     assert Path(final_state["output_paths"]["markdown"]).exists()
+    assert len(brief.per_posting_skills) == 210
+    md_text = Path(final_state["output_paths"]["markdown"]).read_text(encoding="utf-8")
+    assert "per_posting_skills" not in md_text
+
+
+def test_skill_batch_size_5_short_ids_and_json_only_per_posting_skills(tmp_path: Path) -> None:
+    jsearch_jobs = [
+        {
+            "job_id": f"unique_js_trace_id_{i}==",
+            "job_title": "Data Analyst",
+            "employer_name": f"Corp {i}",
+            "job_publisher": "LinkedIn",
+            "job_location": "Bengaluru, Karnataka",
+            "job_description": "Data Analyst requiring Python and SQL. " + ("x" * 600),
+            "job_apply_link": f"https://example.com/js_{i}",
+            "job_posted_at_datetime_utc": "2026-12-10T00:00:00Z",
+            "job_min_salary": 825000,
+            "job_max_salary": 825000,
+            "job_salary_period": "YEAR",
+        }
+        for i in range(7)
+    ]
+
+    seen_skill_prompts: list[str] = []
+    seen_narrative_prompts: list[str] = []
+    base_fake = FakeScoutLLM()
+
+    class _SpyLLM:
+        model_name = "spy-fake"
+
+        def with_structured_output(self, schema: type[BaseModel]):
+            inner = base_fake.with_structured_output(schema)
+
+            class _Runner:
+                def invoke(self, prompt: str):
+                    if schema is SkillBatchOutput:
+                        seen_skill_prompts.append(prompt)
+                    elif schema.__name__ == "NarrativeDraft":
+                        seen_narrative_prompts.append(prompt)
+                    return inner.invoke(prompt)
+
+            return _Runner()
+
+        def bind_tools(self, tools):
+            return base_fake.bind_tools(tools)
+
+    def source_factory() -> RunSources:
+        cfg = ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3)
+        az = AdzunaClient(
+            "id",
+            "key",
+            config=cfg,
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, json={"count": 100, "results": []})
+            ),
+        )
+        js = JSearchClient(
+            "jkey",
+            config=cfg,
+            transport=httpx.MockTransport(
+                lambda req: httpx.Response(
+                    200,
+                    json={
+                        "status": "OK",
+                        "data": {"jobs": [] if "cursor" in req.url.params else jsearch_jobs},
+                    },
+                )
+            ),
+        )
+        return RunSources(adzuna=az, jsearch=js)
+
+    cfg = ScoutConfig(output_dir=tmp_path / "outputs")
+    assert cfg.skill_batch_size == 5
+    graph = build_graph(llm=_SpyLLM(), source_factory=source_factory, config=cfg)
+
+    final_state = graph.invoke(
+        {"raw_request": "Data Analyst, Bangalore"},
+        config=new_thread_config("batch-5-trace", max_concurrency=3),
+    )
+
+    # 7 postings -> 2 batches (5 and 2)
+    assert len(seen_skill_prompts) == 2
+    for prompt in seen_skill_prompts:
+        assert '"key": "p1"' in prompt
+        for job in jsearch_jobs:
+            assert job["job_id"] not in prompt
+
+    assert len(seen_narrative_prompts) == 1
+    assert "INR 825,000" in seen_narrative_prompts[0]
+    assert "each appear in" in seen_narrative_prompts[0]
+
+    json_text = Path(final_state["output_paths"]["json"]).read_text(encoding="utf-8")
+    md_text = Path(final_state["output_paths"]["markdown"]).read_text(encoding="utf-8")
+    loaded = MarketBrief.model_validate(json.loads(json_text))
+    assert len(loaded.per_posting_skills) == 7
+    assert loaded.per_posting_skills[0].id == "unique_js_trace_id_0=="
+    assert "per_posting_skills" in json_text
+    assert "unique_js_trace_id_0==" in json_text
+    assert "per_posting_skills" not in md_text
+    assert "unique_js_trace_id_0==" not in md_text
 
 
 def test_groq_fallback_with_json_schema_and_double_failure_template(tmp_path: Path) -> None:

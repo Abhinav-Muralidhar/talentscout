@@ -1,6 +1,8 @@
 """Unit tests for skills grounding/aliases, Python analytics, outlook, and citations."""
 
 from datetime import datetime, timedelta, timezone
+import json
+import re
 
 from scout.config import ScoutConfig
 from scout.domain.analytics import (
@@ -12,6 +14,7 @@ from scout.domain.analytics import (
 from scout.domain.reporting import (
     build_executive_summary,
     build_market_brief_model,
+    build_template_insights,
     dedupe_preserve_order,
     render_market_brief_markdown,
     validate_insights,
@@ -21,16 +24,21 @@ from scout.domain.skills import (
     is_full_description,
     truncate_description,
 )
+from scout.nodes.analyse import make_analyse_node
 from scout.nodes.filter import matches_role_or_variant
+from scout.nodes.skills import make_extract_skills_batch_node
 from scout.schemas import (
+    ExtractedPostingSkills,
     HiringRequest,
     JobPosting,
     NarrativeInsight,
     PostingSkills,
     RecencyStats,
     RunNotes,
+    SkillBatchOutput,
     SkillBatchResult,
 )
+from scout.services.llm import FakeScoutLLM
 
 
 def _posting(
@@ -395,3 +403,217 @@ def test_zero_postings_analysis_and_dedupe_preserve_order() -> None:
     assert analysis["salary"]["median"] is None
     assert analysis["outlook_label"] == "Competitive (default, not evidenced)"
     assert dedupe_preserve_order(["a", "b", "a", " ", "c", "b"]) == ["a", "b", "c"]
+
+
+def test_config_skill_batch_size_is_five() -> None:
+    assert ScoutConfig().skill_batch_size == 5
+
+
+def test_skill_extraction_uses_short_keys_and_retries_missing_once() -> None:
+    long_ids = [f"veryLongBase64Id_{i}_" + ("x9Q==" * 40) for i in range(3)]
+    postings = [
+        JobPosting(
+            id=long_ids[0],
+            source="jsearch",
+            title="Data Analyst",
+            location="Bangalore",
+            description="Requires Python and SQL. " + ("d" * 600),
+            url="https://example.com/0",
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id=long_ids[1],
+            source="jsearch",
+            title="Data Analyst",
+            location="Bangalore",
+            description="Requires Tableau and Excel. " + ("d" * 600),
+            url="https://example.com/1",
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id=long_ids[2],
+            source="jsearch",
+            title="Data Analyst",
+            location="Bangalore",
+            description="Requires SQL and Power BI. " + ("d" * 600),
+            url="https://example.com/2",
+            salary_is_predicted=False,
+        ),
+    ]
+
+    # Case A: missing p2 on first call -> retried once with p1 -> recovered
+    prompts_a: list[str] = []
+
+    def skills_recover(prompt: str) -> SkillBatchOutput:
+        prompts_a.append(prompt)
+        match = re.search(r"POSTINGS_JSON:\s*(\[.*\])", prompt, re.DOTALL)
+        items = json.loads(match.group(1))
+        if len(prompts_a) == 1:
+            assert [it["key"] for it in items] == ["p1", "p2", "p3"]
+            return SkillBatchOutput(
+                items=[
+                    ExtractedPostingSkills(key="p1", skills=["Python", "SQL"]),
+                    ExtractedPostingSkills(key="p3", skills=["SQL", "Power BI"]),
+                ]
+            )
+        assert [it["key"] for it in items] == ["p1"]
+        return SkillBatchOutput(
+            items=[ExtractedPostingSkills(key="p1", skills=["Tableau", "Excel"])]
+        )
+
+    cfg = ScoutConfig()
+    node_a = make_extract_skills_batch_node(FakeScoutLLM(skills_fn=skills_recover), cfg)
+    out_a = node_a({"batch_index": 0, "total_batches": 1, "postings": postings})
+    assert len(prompts_a) == 2
+    for prompt in prompts_a:
+        for real_id in long_ids:
+            assert real_id not in prompt
+        assert '"source"' not in prompt
+    batch_a: SkillBatchResult = out_a["skill_batches"][0]
+    assert batch_a.missing_postings == []
+    assert batch_a.full_descriptions_analysed == 3
+    assert [(p.id, p.skills) for p in batch_a.posting_skills] == [
+        (long_ids[0], ["python", "sql"]),
+        (long_ids[1], ["tableau", "excel"]),
+        (long_ids[2], ["sql", "power bi"]),
+    ]
+
+    # Case B: p2 and p3 missing on first call -> retried once, p3 still missing -> excluded from denominator
+    prompts_b: list[str] = []
+
+    def skills_still_missing(prompt: str) -> SkillBatchOutput:
+        prompts_b.append(prompt)
+        match = re.search(r"POSTINGS_JSON:\s*(\[.*\])", prompt, re.DOTALL)
+        items = json.loads(match.group(1))
+        if len(prompts_b) == 1:
+            assert [it["key"] for it in items] == ["p1", "p2", "p3"]
+            return SkillBatchOutput(
+                items=[ExtractedPostingSkills(key="p1", skills=["Python", "SQL"])]
+            )
+        assert [it["key"] for it in items] == ["p1", "p2"]
+        return SkillBatchOutput(
+            items=[ExtractedPostingSkills(key="p1", skills=["Tableau"])]
+        )
+
+    node_b = make_extract_skills_batch_node(
+        FakeScoutLLM(skills_fn=skills_still_missing), cfg
+    )
+    out_b = node_b({"batch_index": 0, "total_batches": 1, "postings": postings})
+    assert len(prompts_b) == 2  # retried only once
+    batch_b: SkillBatchResult = out_b["skill_batches"][0]
+    assert batch_b.missing_postings == [f"jsearch:{long_ids[2]}"]
+    assert batch_b.full_descriptions_analysed == 2
+    assert len(batch_b.posting_skills) == 2
+
+    analyse = make_analyse_node(cfg)
+    analysed = analyse(
+        {
+            "request": HiringRequest(role="Data Analyst", country="in", location="Bangalore"),
+            "postings": postings,
+            "relevant_postings": postings,
+            "skill_batches": [batch_b],
+        }
+    )
+    metrics = analysed["analysis_metrics"]
+    assert metrics["full_descriptions_analysed"] == 2
+    assert metrics["missing_skill_postings"] == 1
+    assert metrics["missing_skill_posting_ids"] == [f"jsearch:{long_ids[2]}"]
+    assert len(metrics["per_posting_skills"]) == 2
+    assert any("missing from skill extraction after 1 retry" in a for a in analysed["assumptions"])
+
+
+def test_tied_top_skills_and_money_formatting_in_summary_and_insights() -> None:
+    postings = [
+        JobPosting(
+            id=f"p{i}",
+            source="jsearch",
+            title="Data Analyst",
+            location="Bangalore",
+            description="Python SQL " + ("d" * 600),
+            url=f"https://example.com/{i}",
+            salary_min=825000 if i < 2 else None,
+            salary_max=825000 if i < 2 else None,
+            salary_period="annual" if i < 2 else None,
+            currency="INR" if i < 2 else None,
+            salary_is_predicted=False,
+        )
+        for i in range(5)
+    ]
+    batch = SkillBatchResult(
+        batch_index=0,
+        posting_skills=[
+            PostingSkills(source="jsearch", id="p0", skills=["Python", "SQL"]),
+            PostingSkills(source="jsearch", id="p1", skills=["Python", "SQL"]),
+            PostingSkills(source="jsearch", id="p2", skills=[]),
+            PostingSkills(source="jsearch", id="p3", skills=[]),
+            PostingSkills(source="jsearch", id="p4", skills=[]),
+        ],
+        full_descriptions_analysed=5,
+    )
+    analysis = compute_market_analysis(
+        relevant_postings=postings,
+        skill_batches=[batch],
+        total_matches=40,
+        preferred_currency="INR",
+        fallback_role="Data Analyst",
+        config=ScoutConfig(),
+    )
+    req = HiringRequest(role="Data Analyst", country="in", location="Bangalore", currency="INR")
+    summary = build_executive_summary(analysis, req)
+    assert "INR 825,000" in summary
+
+    templated = build_template_insights(analysis, req)
+    skills_insight = next(i for i in templated if i.metric_key == "skills.top_1")
+    salary_insight = next(i for i in templated if i.metric_key == "salary.median")
+    assert "each appear in 40.0%" in skills_insight.text
+    assert "share a" not in skills_insight.text
+    assert "INR 825,000" in salary_insight.text
+
+
+def test_per_posting_skills_in_json_only_not_markdown() -> None:
+    analysis = compute_market_analysis(
+        relevant_postings=[
+            JobPosting(
+                id="traceable_secret_id_999",
+                source="jsearch",
+                title="Data Analyst",
+                location="Bangalore",
+                description="Python SQL " + ("d" * 600),
+                url="https://example.com/1",
+                salary_is_predicted=False,
+            )
+        ],
+        skill_batches=[
+            SkillBatchResult(
+                batch_index=0,
+                posting_skills=[
+                    PostingSkills(
+                        source="jsearch",
+                        id="traceable_secret_id_999",
+                        skills=["Python", "SQL"],
+                    )
+                ],
+                full_descriptions_analysed=1,
+            )
+        ],
+        total_matches=10,
+        preferred_currency="INR",
+        fallback_role="Data Analyst",
+        config=ScoutConfig(),
+    )
+    brief = build_market_brief_model(
+        request=HiringRequest(role="Data Analyst", country="in", location="Bangalore"),
+        analysis=analysis,
+        outlook_reason=analysis["outlook_reason"],
+        executive_summary="Summary",
+        insights=[],
+        rejected_keys=[],
+        run_notes=RunNotes(full_descriptions_analysed=1),
+        generated_at="2026-12-14T00:00:00+00:00",
+    )
+    json_str = brief.model_dump_json()
+    md_str = render_market_brief_markdown(brief)
+    assert "per_posting_skills" in json_str
+    assert "traceable_secret_id_999" in json_str
+    assert "per_posting_skills" not in md_str
+    assert "traceable_secret_id_999" not in md_str

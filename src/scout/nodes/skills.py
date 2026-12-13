@@ -59,6 +59,45 @@ def make_fan_out_skills(config: ScoutConfig):
     return fan_out_skills
 
 
+def _invoke_skill_batch(
+    structured_llm: Any,
+    postings: list[JobPosting],
+    capped_desc_by_pid: dict[tuple[str, str], str],
+) -> dict[tuple[str, str], list[str]]:
+    """Prompt the LLM with short per-batch keys (p1, p2...) and map items back."""
+    key_to_posting: dict[str, JobPosting] = {}
+    prompt_items: list[dict[str, str]] = []
+    for idx, posting in enumerate(postings, start=1):
+        short_key = f"p{idx}"
+        key_to_posting[short_key] = posting
+        prompt_items.append(
+            {
+                "key": short_key,
+                "title": posting.title,
+                "description": capped_desc_by_pid[(posting.source, posting.id)],
+            }
+        )
+
+    prompt = (
+        "Extract technical and domain skills explicitly mentioned in each posting's "
+        "title or description. Only return skills that literally appear in the text; "
+        "never invent or assume unstated skills. "
+        "Return one entry for every input key (p1, p2, ...) using its exact key.\n"
+        f"POSTINGS_JSON: {json.dumps(prompt_items, ensure_ascii=False)}"
+    )
+
+    batch_output: SkillBatchOutput = structured_llm.invoke(prompt)
+    returned_by_pid: dict[tuple[str, str], list[str]] = {}
+    for item in batch_output.items:
+        matched = key_to_posting.get(item.key)
+        if matched is None:
+            continue
+        pid = (matched.source, matched.id)
+        if pid not in returned_by_pid:
+            returned_by_pid[pid] = list(item.skills)
+    return returned_by_pid
+
+
 def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
     """Build worker node extracting skills grounded in full job descriptions."""
 
@@ -67,8 +106,8 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
         postings = worker_state["postings"]
 
         truncated_count = 0
-        prompt_items: list[dict[str, str]] = []
-        text_by_key: dict[tuple[str, str], str] = {}
+        capped_desc_by_pid: dict[tuple[str, str], str] = {}
+        text_by_pid: dict[tuple[str, str], str] = {}
 
         for posting in postings:
             capped_desc, was_truncated = truncate_description(
@@ -77,26 +116,15 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
             )
             if was_truncated:
                 truncated_count += 1
-            text_by_key[(posting.source, posting.id)] = f"{posting.title}\n{capped_desc}"
-            prompt_items.append(
-                {
-                    "source": posting.source,
-                    "id": posting.id,
-                    "title": posting.title,
-                    "description": capped_desc,
-                }
-            )
+            pid = (posting.source, posting.id)
+            capped_desc_by_pid[pid] = capped_desc
+            text_by_pid[pid] = f"{posting.title}\n{capped_desc}"
 
-        prompt = (
-            "Extract technical and domain skills explicitly mentioned in each posting's "
-            "title or description. Only return skills that literally appear in the text; "
-            "never invent or assume unstated skills.\n"
-            f"POSTINGS_JSON: {json.dumps(prompt_items, ensure_ascii=False)}"
-        )
-
+        structured_llm = llm.with_structured_output(SkillBatchOutput)
         try:
-            structured_llm = llm.with_structured_output(SkillBatchOutput)
-            batch_output: SkillBatchOutput = structured_llm.invoke(prompt)
+            returned_by_pid = _invoke_skill_batch(
+                structured_llm, postings, capped_desc_by_pid
+            )
         except Exception as exc:
             return {
                 "failed_skill_batches": [batch_index],
@@ -108,22 +136,45 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
                 ],
             }
 
-        model_used = (
+        models_used: list[str] = []
+        primary_model = (
             getattr(llm, "last_model_used", None)
             or getattr(llm, "model_name", None)
             or "unknown"
         )
+        if primary_model:
+            models_used.append(str(primary_model))
 
-        returned_by_key = {
-            (item.source, item.id): item.skills for item in batch_output.items
-        }
+        missing_first = [
+            p for p in postings if (p.source, p.id) not in returned_by_pid
+        ]
+        retry_errors: list[str] = []
+        if missing_first:
+            try:
+                retry_returned = _invoke_skill_batch(
+                    structured_llm, missing_first, capped_desc_by_pid
+                )
+                returned_by_pid.update(retry_returned)
+                retry_model = getattr(llm, "last_model_used", None) or getattr(
+                    llm, "model_name", None
+                )
+                if retry_model and str(retry_model) not in models_used:
+                    models_used.append(str(retry_model))
+            except Exception as exc:
+                retry_errors.append(
+                    f"skill batch {batch_index} retry failed: {type(exc).__name__}: {exc}"
+                )
+
         verified_items: list[PostingSkills] = []
+        missing_ids: list[str] = []
         for posting in postings:
-            key = (posting.source, posting.id)
-            raw_skills = returned_by_key.get(key, [])
+            pid = (posting.source, posting.id)
+            if pid not in returned_by_pid:
+                missing_ids.append(f"{posting.source}:{posting.id}")
+                continue
             verified_skills = filter_and_normalize_posting_skills(
-                raw_skills,
-                text_by_key[key],
+                returned_by_pid[pid],
+                text_by_pid[pid],
             )
             verified_items.append(
                 PostingSkills(
@@ -136,16 +187,18 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
         result = SkillBatchResult(
             batch_index=batch_index,
             posting_skills=verified_items,
-            full_descriptions_analysed=len(postings),
+            missing_postings=missing_ids,
+            full_descriptions_analysed=len(verified_items),
             truncated_count=truncated_count,
-            model_used=str(model_used),
+            model_used=str(primary_model),
         )
         return {
             "skill_batches": [result],
-            "models_used": [str(model_used)] if model_used else [],
+            "models_used": models_used,
+            "errors": retry_errors,
             "audit_log": [
-                f"extract_skills_batch {batch_index}: processed {len(postings)} posting(s) "
-                f"(truncated={truncated_count})"
+                f"extract_skills_batch {batch_index}: processed {len(verified_items)}/{len(postings)} posting(s) "
+                f"(retried={len(missing_first)}, missing={len(missing_ids)}, truncated={truncated_count})"
             ],
         }
 
