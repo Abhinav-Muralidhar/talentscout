@@ -74,9 +74,11 @@ class ScoutConfig:
     results_per_page: int = 50
     max_pages_per_query: int = 3
     max_api_calls: int = 25
+    adzuna_max_calls_per_run: int = 3
     adzuna_monthly_limit: int = 25
     adzuna_per_minute_limit: int = 5
     adzuna_already_used: int = 0
+    jsearch_max_pages_per_search: int = 2
     jsearch_max_credits_per_run: int = 5
     jsearch_monthly_limit: int = 200
     cache_dir: Path = Path(".cache/adzuna")
@@ -85,5 +87,13 @@ class ScoutConfig:
     usage_ledger_path: Path = Path(".cache/usage_ledger.json")
     cache_ttl_seconds: int = 86_400
     source_order: tuple[str, ...] = ("adzuna", "jsearch")
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_timeout_seconds: float = 20.0
+    llm_max_retries: int = 1
+    max_clarify_rounds: int = 2
+    min_relevant_postings: int = 20
+    max_broaden_attempts: int = 2
+    initial_max_days_old: int = 30
+    broadened_max_days_old: int = 90
     min_description_length: int = 40
     min_sample_postings: int = 10

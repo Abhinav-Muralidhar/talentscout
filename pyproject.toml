@@ -1,9 +1,28 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "talentscout"
 version = "0.1.0"
 description = "Talent Market Scout Agent"
 requires-python = ">=3.11"
+dependencies = [
+    "httpx==0.29.0",
+    "langchain-google-genai==4.6.0",
+    "langgraph==1.3.3",
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]

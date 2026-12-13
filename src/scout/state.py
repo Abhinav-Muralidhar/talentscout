@@ -3,7 +3,12 @@
 import operator
 from typing import Annotated, TypedDict
 
-from scout.schemas import HiringRequest, JobPosting
+from scout.schemas import (
+    ClarificationTurn,
+    HiringRequest,
+    JobPosting,
+    SearchPlan,
+)
 
 
 def merge_postings_by_id(
@@ -22,8 +27,21 @@ def merge_postings_by_id(
 class GraphState(TypedDict):
     """Shared state passed across Talent Market Scout graph nodes."""
 
-    request: HiringRequest
+    raw_request: str
+    request: HiringRequest | None
+    questions: list[str]
+    answers: Annotated[list[str], operator.add]
+    qa_history: Annotated[list[ClarificationTurn], operator.add]
+    clarify_rounds: int
+    search_plan: SearchPlan | None
+    search_attempts: int
+    broaden_attempts: int
+    total_matches: int | None
     postings: Annotated[list[JobPosting], merge_postings_by_id]
+    relevant_postings: list[JobPosting]
+    stop_reason: str | None
+    analysis_summary: str | None
+    brief: str | None
     audit_log: Annotated[list[str], operator.add]
     errors: Annotated[list[str], operator.add]
     assumptions: Annotated[list[str], operator.add]
