@@ -88,6 +88,7 @@ class ScoutConfig:
     cache_ttl_seconds: int = 86_400
     source_order: tuple[str, ...] = ("adzuna", "jsearch")
     llm_model: str = "gemini-3.5-flash-lite"
+    groq_model: str = "openai/gpt-oss-120b"
     llm_timeout_seconds: float = 20.0
     llm_max_retries: int = 1
     max_clarify_rounds: int = 2
@@ -96,4 +97,14 @@ class ScoutConfig:
     initial_max_days_old: int = 30
     broadened_max_days_old: int = 90
     min_description_length: int = 40
+    adzuna_snippet_max_length: int = 500
+    max_description_chars_for_llm: int = 6000
+    skill_batch_size: int = 10
+    skill_max_concurrency: int = 3
+    outlook_min_evidenced_postings: int = 10
+    outlook_stale_days: int = 21
+    outlook_stale_share_threshold: float = 0.50
+    outlook_competitive_total_matches: int = 300
+    outlook_competitive_employers: int = 15
+    output_dir: Path = Path("outputs")
     min_sample_postings: int = 10

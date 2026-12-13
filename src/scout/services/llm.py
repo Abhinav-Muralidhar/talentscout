@@ -1,19 +1,25 @@
-"""Gemini LLM factory and deterministic FakeScoutLLM for offline/tests."""
+"""Gemini + Groq LLM factories, fallback wrapper, and FakeScoutLLM."""
 
 from collections.abc import Callable, Sequence
 import json
 import os
 import re
+import threading
 from typing import Any, Protocol
 
 from langchain_core.messages import AIMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_groq import ChatGroq
 from pydantic import BaseModel
 
 from scout.config import SUPPORTED_COUNTRIES, ScoutConfig
 from scout.schemas import (
     AssessmentOutput,
     BroadenSuggestions,
+    NarrativeDraft,
+    NarrativeInsight,
+    PostingSkills,
+    SkillBatchOutput,
     TitleRelevanceBatch,
     TitleRelevanceDecision,
 )
@@ -55,6 +61,54 @@ _GENERIC_TITLES: frozenset[str] = frozenset(
     {"engineer", "manager", "analyst", "developer", "consultant"}
 )
 
+_FAKE_SKILL_CANDIDATES: tuple[str, ...] = (
+    "python",
+    "sql",
+    "excel",
+    "power bi",
+    "tableau",
+    "r",
+    "pandas",
+    "spark",
+    "aws",
+    "azure",
+    "gcp",
+    "docker",
+    "kubernetes",
+    "k8s",
+    "postgresql",
+    "snowflake",
+    "bigquery",
+    "machine learning",
+    "dbt",
+    "looker",
+)
+
+
+class AllLLMsFailedError(RuntimeError):
+    """Raised when both primary and fallback LLMs fail for an invocation."""
+
+
+def is_token_limit_error(exc: Exception) -> bool:
+    """Detect token-limit / payload-too-large errors from LLM providers."""
+    status = getattr(exc, "status_code", None)
+    if status == 413:
+        return True
+    msg = str(exc).lower()
+    return any(
+        marker in msg
+        for marker in (
+            "context_length_exceeded",
+            "tokens per minute",
+            "token limit",
+            "maximum context length",
+            "request too large",
+            "rate_limit_exceeded",
+            "too many tokens",
+            "error code: 413",
+        )
+    )
+
 
 class ScoutLLM(Protocol):
     """Minimal LangChain-compatible model interface used by Scout nodes."""
@@ -62,6 +116,19 @@ class ScoutLLM(Protocol):
     def with_structured_output(self, schema: type[BaseModel]) -> Any: ...
 
     def bind_tools(self, tools: Sequence[Any]) -> Any: ...
+
+
+class GroqScoutLLM:
+    """ChatGroq wrapper enforcing json_schema structured output for gpt-oss-120b."""
+
+    def __init__(self, chat_model: ChatGroq) -> None:
+        self._chat = chat_model
+
+    def with_structured_output(self, schema: type[BaseModel]) -> Any:
+        return self._chat.with_structured_output(schema, method="json_schema")
+
+    def bind_tools(self, tools: Sequence[Any]) -> Any:
+        return self._chat.bind_tools(tools)
 
 
 def create_gemini_llm(
@@ -78,6 +145,136 @@ def create_gemini_llm(
         max_retries=config.llm_max_retries,
         google_api_key=resolved_key,
     )
+
+
+def create_groq_llm(
+    config: ScoutConfig,
+    api_key: str | None = None,
+) -> GroqScoutLLM:
+    """Create a configured GroqScoutLLM (openai/gpt-oss-120b) without logging secrets."""
+    resolved_key = (api_key or os.getenv("GROQ_API_KEY", "")).strip()
+    if not resolved_key:
+        raise ValueError("GROQ_API_KEY is required for live Groq LLM calls.")
+    chat = ChatGroq(
+        model_name=config.groq_model,
+        request_timeout=config.llm_timeout_seconds,
+        max_retries=config.llm_max_retries,
+        groq_api_key=resolved_key,
+    )
+    return GroqScoutLLM(chat)
+
+
+def create_live_llm(config: ScoutConfig) -> "FallbackScoutLLM":
+    """Build Gemini primary + Groq fallback wrapper from environment keys."""
+    google_key = os.getenv("GOOGLE_API_KEY", "").strip()
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+
+    primary = create_gemini_llm(config, google_key) if google_key else None
+    fallback = create_groq_llm(config, groq_key) if groq_key else None
+
+    if primary is not None:
+        return FallbackScoutLLM(
+            primary=primary,
+            primary_name=config.llm_model,
+            fallback=fallback,
+            fallback_name=config.groq_model,
+        )
+    if fallback is not None:
+        return FallbackScoutLLM(
+            primary=fallback,
+            primary_name=config.groq_model,
+            fallback=None,
+            fallback_name=config.groq_model,
+        )
+    raise ValueError("GOOGLE_API_KEY or GROQ_API_KEY is required for live LLM calls.")
+
+
+class _FallbackRunnable:
+    def __init__(
+        self,
+        owner: "FallbackScoutLLM",
+        build_runnable: Callable[[ScoutLLM], Any],
+    ) -> None:
+        self._owner = owner
+        self._build = build_runnable
+
+    def invoke(self, prompt_input: Any) -> Any:
+        try:
+            result = self._build(self._owner.primary).invoke(prompt_input)
+            self._owner._record_model(self._owner.primary_name)
+            return result
+        except Exception as primary_exc:
+            if self._owner.fallback is None:
+                raise AllLLMsFailedError(
+                    f"{self._owner.primary_name} failed ({type(primary_exc).__name__}: {primary_exc}); "
+                    "no fallback LLM configured."
+                ) from None
+
+            primary_kind = (
+                "token-limit error"
+                if is_token_limit_error(primary_exc)
+                else type(primary_exc).__name__
+            )
+            try:
+                result = self._build(self._owner.fallback).invoke(prompt_input)
+                self._owner._record_model(self._owner.fallback_name)
+                return result
+            except Exception as fallback_exc:
+                fallback_kind = (
+                    "token-limit error"
+                    if is_token_limit_error(fallback_exc)
+                    else type(fallback_exc).__name__
+                )
+                raise AllLLMsFailedError(
+                    f"Primary ({self._owner.primary_name}: {primary_kind}) and "
+                    f"fallback ({self._owner.fallback_name}: {fallback_kind}) both failed."
+                ) from None
+
+
+class FallbackScoutLLM:
+    """Thread-safe LLM wrapper trying primary then Groq fallback on any failure."""
+
+    def __init__(
+        self,
+        *,
+        primary: ScoutLLM,
+        primary_name: str,
+        fallback: ScoutLLM | None = None,
+        fallback_name: str = "openai/gpt-oss-120b",
+    ) -> None:
+        self.primary = primary
+        self.primary_name = primary_name
+        self.fallback = fallback
+        self.fallback_name = fallback_name
+        self._lock = threading.Lock()
+        self._models_used: list[str] = []
+        self._last_model_used: str | None = None
+
+    def _record_model(self, model_name: str) -> None:
+        with self._lock:
+            if model_name not in self._models_used:
+                self._models_used.append(model_name)
+            self._last_model_used = model_name
+
+    @property
+    def last_model_used(self) -> str | None:
+        with self._lock:
+            return self._last_model_used
+
+    def get_models_used(self) -> list[str]:
+        with self._lock:
+            return list(self._models_used)
+
+    def reset_models_used(self) -> None:
+        with self._lock:
+            self._models_used.clear()
+            self._last_model_used = None
+
+    def with_structured_output(self, schema: type[BaseModel]) -> _FallbackRunnable:
+        return _FallbackRunnable(self, lambda llm: llm.with_structured_output(schema))
+
+    def bind_tools(self, tools: Sequence[Any]) -> _FallbackRunnable:
+        return _FallbackRunnable(self, lambda llm: llm.bind_tools(tools))
 
 
 class _RunnableFunc:
@@ -104,7 +301,6 @@ def _default_assess(prompt_text: str) -> AssessmentOutput:
     raw_match = re.search(r"raw_request:\s*(.+)", prompt_text, re.IGNORECASE)
     qa_matches = re.findall(r"Answer:\s*(.+)", prompt_text, re.IGNORECASE)
     raw_part = raw_match.group(1) if raw_match else prompt_text
-    # Latest answers override earlier ambiguous tokens when extracting role/location
     ordered_texts = [*reversed(qa_matches), raw_part]
     combined = " ".join([raw_part, *qa_matches])
     combined_lower = combined.lower()
@@ -259,21 +455,92 @@ def _default_broaden(prompt_text: str) -> BroadenSuggestions:
     )
 
 
+def _default_skills_batch(prompt_text: str) -> SkillBatchOutput:
+    match = re.search(r"POSTINGS_JSON:\s*(\[.*\])", prompt_text, re.DOTALL)
+    postings = json.loads(match.group(1)) if match else []
+    results: list[PostingSkills] = []
+    for item in postings:
+        text = f"{item.get('title', '')} {item.get('description', '')}".lower()
+        found = [
+            skill
+            for skill in _FAKE_SKILL_CANDIDATES
+            if re.search(rf"(?<![a-z0-9]){re.escape(skill)}(?![a-z0-9])", text)
+        ]
+        results.append(
+            PostingSkills(
+                source=str(item["source"]),
+                id=str(item["id"]),
+                skills=found,
+            )
+        )
+    return SkillBatchOutput(items=results)
+
+
+def _default_narrative(prompt_text: str) -> NarrativeDraft:
+    metrics_match = re.search(r"METRICS_JSON:\s*(\{.*\})", prompt_text, re.DOTALL)
+    metrics = json.loads(metrics_match.group(1)) if metrics_match else {}
+    registry = metrics.get("metric_registry") or {}
+
+    relevant_count = metrics.get("relevant_count", 0)
+    outlook_label = metrics.get("outlook_label", "Competitive")
+
+    insights: list[NarrativeInsight] = []
+    if "demand.relevant_count" in registry:
+        insights.append(
+            NarrativeInsight(
+                text=f"Analysed {relevant_count} relevant posting(s) across configured job boards.",
+                metric_key="demand.relevant_count",
+            )
+        )
+    if "skills.top_1" in registry:
+        top_skill = registry["skills.top_1"]["value"]
+        insights.append(
+            NarrativeInsight(
+                text=f"Top extracted skill from full descriptions is {top_skill}.",
+                metric_key="skills.top_1",
+            )
+        )
+    if "salary.median" in registry:
+        sal = registry["salary.median"]["value"]
+        insights.append(
+            NarrativeInsight(
+                text=f"Observed annual median pay across verified postings is {sal}.",
+                metric_key="salary.median",
+            )
+        )
+
+    return NarrativeDraft(
+        outlook_reason=(
+            f"Market outlook rated {outlook_label} based on computed posting demand and recency."
+        ),
+        executive_summary=(
+            f"Scout analysed {relevant_count} relevant posting(s); market outlook is {outlook_label}."
+        ),
+        insights=insights,
+    )
+
+
 class FakeScoutLLM:
     """Deterministic test/offline LLM implementing structured output and tool binding."""
 
     def __init__(
         self,
         *,
+        model_name: str = "fake-llm",
         assess_fn: Callable[[str], AssessmentOutput] | None = None,
         tool_calls_fn: Callable[[str], AIMessage] | None = None,
         relevance_fn: Callable[[str], TitleRelevanceBatch] | None = None,
         broaden_fn: Callable[[str], BroadenSuggestions] | None = None,
+        skills_fn: Callable[[str], SkillBatchOutput] | None = None,
+        narrative_fn: Callable[[str], NarrativeDraft] | None = None,
     ) -> None:
+        self.model_name = model_name
         self._assess_fn = assess_fn or _default_assess
         self._tool_calls_fn = tool_calls_fn or _default_tool_calls
         self._relevance_fn = relevance_fn or _default_relevance
         self._broaden_fn = broaden_fn or _default_broaden
+        self._skills_fn = skills_fn or _default_skills_batch
+        self._narrative_fn = narrative_fn or _default_narrative
 
     def with_structured_output(self, schema: type[BaseModel]) -> _RunnableFunc:
         if schema is AssessmentOutput:
@@ -282,6 +549,10 @@ class FakeScoutLLM:
             return _RunnableFunc(lambda x: self._relevance_fn(_prompt_to_text(x)))
         if schema is BroadenSuggestions:
             return _RunnableFunc(lambda x: self._broaden_fn(_prompt_to_text(x)))
+        if schema is SkillBatchOutput:
+            return _RunnableFunc(lambda x: self._skills_fn(_prompt_to_text(x)))
+        if schema is NarrativeDraft:
+            return _RunnableFunc(lambda x: self._narrative_fn(_prompt_to_text(x)))
         raise ValueError(f"Unsupported structured output schema: {schema.__name__}")
 
     def bind_tools(self, tools: Sequence[Any]) -> _RunnableFunc:

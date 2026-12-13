@@ -61,10 +61,18 @@ def make_filter_node(llm: ScoutLLM):
 
         new_errors: list[str] = []
         new_assumptions: list[str] = []
+        new_models: list[str] = []
 
         try:
             structured_llm = llm.with_structured_output(TitleRelevanceBatch)
             batch: TitleRelevanceBatch = structured_llm.invoke(prompt)
+            used_model = (
+                getattr(llm, "last_model_used", None)
+                or getattr(llm, "model_name", None)
+                or ""
+            )
+            if used_model:
+                new_models.append(str(used_model))
             relevant_keys = {
                 (decision.source, decision.id)
                 for decision in batch.decisions
@@ -92,6 +100,7 @@ def make_filter_node(llm: ScoutLLM):
             "relevant_postings": relevant,
             "errors": new_errors,
             "assumptions": new_assumptions,
+            "models_used": new_models,
             "audit_log": [
                 f"filter: {len(deduped)} deduped -> {len(relevant)} relevant"
             ],

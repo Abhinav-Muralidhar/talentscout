@@ -63,9 +63,17 @@ def make_broaden_node(llm: ScoutLLM, config: ScoutConfig):
         )
 
         suggestions: BroadenSuggestions | None = None
+        new_models: list[str] = []
         try:
             structured_llm = llm.with_structured_output(BroadenSuggestions)
             suggestions = structured_llm.invoke(prompt)
+            used_model = (
+                getattr(llm, "last_model_used", None)
+                or getattr(llm, "model_name", None)
+                or ""
+            )
+            if used_model:
+                new_models.append(str(used_model))
         except Exception as exc:
             new_errors.append(f"broaden LLM failure: {type(exc).__name__}: {exc}")
             new_assumptions.append(
@@ -134,6 +142,7 @@ def make_broaden_node(llm: ScoutLLM, config: ScoutConfig):
             "broaden_attempts": next_attempt,
             "errors": new_errors,
             "assumptions": new_assumptions,
+            "models_used": new_models,
             "audit_log": [audit_entry],
         }
 

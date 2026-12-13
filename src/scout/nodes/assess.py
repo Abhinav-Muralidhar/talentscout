@@ -28,12 +28,35 @@ GENERIC_BASE_TITLES: frozenset[str] = frozenset(
 _SENIORITY_PREFIXES: frozenset[str] = frozenset(
     {"junior", "jr", "senior", "sr", "lead", "principal", "staff", "associate"}
 )
+_GENERIC_TITLE_OPTIONS: dict[str, str] = {
+    "engineer": "software, civil, mechanical, electrical, or data",
+    "manager": "engineering, product, project, operations, or sales",
+    "analyst": "data, business, financial, security, or operations",
+    "developer": "backend, frontend, full-stack, mobile, or Python",
+    "consultant": "management, IT, SAP, strategy, or HR",
+}
+
+
+def _generic_base_noun(role: str) -> str | None:
+    tokens = [
+        t
+        for t in re.findall(r"[a-z0-9]+", role.lower())
+        if t not in _SENIORITY_PREFIXES
+    ]
+    if len(tokens) == 1 and tokens[0] in GENERIC_BASE_TITLES:
+        return tokens[0].rstrip("s")
+    return None
 
 
 def is_generic_title(role: str) -> bool:
     """Return True if role is a generic title without any specialism."""
-    tokens = [t for t in re.findall(r"[a-z0-9]+", role.lower()) if t not in _SENIORITY_PREFIXES]
-    return len(tokens) == 1 and tokens[0] in GENERIC_BASE_TITLES
+    return _generic_base_noun(role) is not None
+
+
+def _generic_title_question(role: str) -> str:
+    base = _generic_base_noun(role) or role.strip().lower()
+    options = _GENERIC_TITLE_OPTIONS.get(base, "specialism or domain")
+    return f"What kind of {base} are you hiring for ({options})?"
 
 
 def _clean_text(value: str | None) -> str | None:
@@ -74,7 +97,10 @@ def _asked_topics(qa_history: list[ClarificationTurn]) -> tuple[set[str], set[st
         for question in turn.questions:
             norm = " ".join(question.lower().split())
             asked_texts.add(norm)
-            if any(w in norm for w in ("specialism", "type of", "which role", "job role", "job title")):
+            if any(
+                w in norm
+                for w in ("what kind of", "specialism", "type of", "which role", "job role", "job title")
+            ):
                 topics.add("role")
             if any(w in norm for w in ("whole state", "statewide", "specific city")):
                 topics.add("state_scope")
@@ -113,6 +139,12 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
         try:
             structured_llm = llm.with_structured_output(AssessmentOutput)
             assessment: AssessmentOutput = structured_llm.invoke(prompt)
+            used_model = (
+                getattr(llm, "last_model_used", None)
+                or getattr(llm, "model_name", None)
+                or ""
+            )
+            model_updates = [str(used_model)] if used_model else []
         except Exception as exc:
             msg = "Unable to assess your hiring request due to an LLM failure. Please try again."
             return {
@@ -132,9 +164,7 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
         if role is None and "role" not in asked_topics:
             candidate_questions.append("What target job role or title are you hiring for?")
         elif role is not None and is_generic_title(role) and "role" not in asked_topics:
-            candidate_questions.append(
-                f"What specialism or type of {role} are you hiring for?"
-            )
+            candidate_questions.append(_generic_title_question(role))
 
         if location is None and "location" not in asked_topics:
             candidate_questions.append("Which city, state, or country should we search in?")
@@ -158,7 +188,7 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
                         continue
                     if any(w in norm_q for w in ("statewide", "whole state", "specific city")) and "state_scope" in asked_topics:
                         continue
-                    if any(w in norm_q for w in ("role", "title", "specialism")) and "role" in asked_topics:
+                    if any(w in norm_q for w in ("what kind of", "role", "title", "specialism")) and "role" in asked_topics:
                         continue
                     if any(w in norm_q for w in ("location", "city", "where")) and "location" in asked_topics:
                         continue
@@ -169,6 +199,7 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
             return {
                 "questions": questions,
                 "assumptions": assumptions,
+                "models_used": model_updates,
                 "audit_log": [
                     f"assess: clarification needed (round {clarify_rounds + 1}); "
                     f"asking {len(questions)} question(s)"
@@ -183,6 +214,7 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
             return {
                 "questions": [],
                 "assumptions": assumptions,
+                "models_used": model_updates,
                 "stop_reason": msg,
                 "brief": msg,
                 "audit_log": [
@@ -217,6 +249,7 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
             "request": request,
             "questions": [],
             "assumptions": assumptions,
+            "models_used": model_updates,
             "audit_log": [
                 f"assess: resolved role={request.role!r}, location={request.location!r}, "
                 f"country={request.country}, scope={request.location_scope}"

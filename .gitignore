@@ -21,3 +21,4 @@ build/
 .cache/
 .coverage
 htmlcov/
+outputs/

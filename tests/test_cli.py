@@ -67,6 +67,7 @@ def test_cli_offline_uses_saved_jobs_does_not_write_ledger_and_marks_not_live(
     cfg = ScoutConfig(
         probe_cache_dir=probe_dir,
         usage_ledger_path=ledger_path,
+        output_dir=tmp_path / "outputs",
         min_relevant_postings=2,
     )
     result = cli.run_cli_session(
@@ -106,14 +107,14 @@ def test_cli_saved_jobs_separate_from_fake_llm(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    gemini_called = False
+    live_llm_called = False
 
-    def fake_create_gemini(_: ScoutConfig) -> FakeScoutLLM:
-        nonlocal gemini_called
-        gemini_called = True
+    def fake_create_live(_: ScoutConfig) -> FakeScoutLLM:
+        nonlocal live_llm_called
+        live_llm_called = True
         return FakeScoutLLM()
 
-    monkeypatch.setattr(cli, "create_gemini_llm", fake_create_gemini)
+    monkeypatch.setattr(cli, "create_live_llm", fake_create_live)
     probe_dir = tmp_path / "probe"
     probe_dir.mkdir(parents=True)
     ledger_path = tmp_path / "usage_ledger.json"
@@ -136,6 +137,7 @@ def test_cli_saved_jobs_separate_from_fake_llm(
     cfg = ScoutConfig(
         probe_cache_dir=probe_dir,
         usage_ledger_path=ledger_path,
+        output_dir=tmp_path / "outputs",
         min_relevant_postings=1,
     )
     result = cli.run_cli_session(
@@ -145,7 +147,7 @@ def test_cli_saved_jobs_separate_from_fake_llm(
         config=cfg,
     )
 
-    assert gemini_called is True
+    assert live_llm_called is True
     assert len(result["relevant_postings"]) == 1
     assert not ledger_path.exists()
 

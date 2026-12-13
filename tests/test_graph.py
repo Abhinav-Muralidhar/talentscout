@@ -1,11 +1,13 @@
 """End-to-end Milestone 2 LangGraph workflow tests using fakes (no live calls)."""
 
+from pathlib import Path
+
 import httpx
 from langchain_core.messages import AIMessage
 from langgraph.types import Command
 
 from scout.config import ScoutConfig
-from scout.graph import build_graph, new_thread_config
+from scout.graph import build_graph, create_live_run_sources, new_thread_config
 from scout.nodes.search import RunSources
 from scout.schemas import AssessmentOutput
 from scout.services.adzuna import AdzunaClient
@@ -47,7 +49,9 @@ def _make_jsearch_results(prefix: str, count: int, title: str = "Data Analyst") 
     ]
 
 
-def test_data_analyst_bangalore_does_not_ask_anything_and_fresh_clients() -> None:
+def test_data_analyst_bangalore_does_not_ask_anything_and_fresh_clients(
+    tmp_path: Path,
+) -> None:
     created_client_pairs: list[tuple[int, int]] = []
     adzuna_requests: list[httpx.Request] = []
 
@@ -76,7 +80,11 @@ def test_data_analyst_bangalore_does_not_ask_anything_and_fresh_clients() -> Non
         created_client_pairs.append((id(az), id(js)))
         return RunSources(adzuna=az, jsearch=js)
 
-    graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory)
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
 
     run1 = graph.invoke(
         {"raw_request": "Data Analyst, Bangalore"},
@@ -105,12 +113,21 @@ def test_data_analyst_bangalore_does_not_ask_anything_and_fresh_clients() -> Non
     assert adzuna_requests[0].url.params["distance"] == "50"
     assert adzuna_requests[0].url.params["results_per_page"] == "50"
 
-    expected_prefixes = ["intake:", "assess:", "plan:", "search:", "filter:", "analyse:", "brief:"]
+    expected_prefixes = [
+        "intake:",
+        "assess:",
+        "plan:",
+        "search:",
+        "filter:",
+        "extract_skills_batch",
+        "analyse:",
+        "brief:",
+    ]
     assert [line.split(" ")[0] for line in run1["audit_log"]] == expected_prefixes
     assert len(run2["relevant_postings"]) == 22
 
 
-def test_engineer_texas_interrupts_and_never_reasks_same_topic() -> None:
+def test_engineer_texas_interrupts_and_never_reasks_same_topic(tmp_path: Path) -> None:
     def source_factory() -> RunSources:
         cfg = ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3)
         az = AdzunaClient(
@@ -137,7 +154,11 @@ def test_engineer_texas_interrupts_and_never_reasks_same_topic() -> None:
         return RunSources(adzuna=az, jsearch=js)
 
     # Even if LLM fails to set needs_clarification, code enforces generic-title & state checks
-    graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory)
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
     cfg = new_thread_config("engineer-texas")
 
     graph.invoke({"raw_request": "Engineer, Texas"}, config=cfg)
@@ -145,7 +166,7 @@ def test_engineer_texas_interrupts_and_never_reasks_same_topic() -> None:
     assert len(snapshot.interrupts) == 1
     questions = snapshot.interrupts[0].value["questions"]
     assert len(questions) == 2
-    assert any("specialism" in q.lower() for q in questions)
+    assert any("kind of engineer" in q.lower() and "software" in q.lower() for q in questions)
     assert any("statewide" in q.lower() or "specific city" in q.lower() for q in questions)
 
     # User answers only the specialism ("Backend Software Engineer") without clarifying statewide vs city.
@@ -162,7 +183,7 @@ def test_engineer_texas_interrupts_and_never_reasks_same_topic() -> None:
     assert len(resumed["relevant_postings"]) == 20
 
 
-def test_pause_resume_missing_country_and_qa_history() -> None:
+def test_pause_resume_missing_country_and_qa_history(tmp_path: Path) -> None:
     def source_factory() -> RunSources:
         cfg = ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3)
         az = AdzunaClient(
@@ -185,7 +206,11 @@ def test_pause_resume_missing_country_and_qa_history() -> None:
         )
         return RunSources(adzuna=az, jsearch=js)
 
-    graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory)
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
     cfg = new_thread_config("pause-resume-thread")
 
     paused = graph.invoke({"raw_request": "Data Analyst in Springfield"}, config=cfg)
@@ -202,7 +227,7 @@ def test_pause_resume_missing_country_and_qa_history() -> None:
     assert len(resumed["relevant_postings"]) == 21
 
 
-def test_vague_answer_twice_proceeds_with_assumptions_when_usable() -> None:
+def test_vague_answer_twice_proceeds_with_assumptions_when_usable(tmp_path: Path) -> None:
     responses = [
         AssessmentOutput(
             role="Engineer",
@@ -264,6 +289,7 @@ def test_vague_answer_twice_proceeds_with_assumptions_when_usable() -> None:
     graph = build_graph(
         llm=FakeScoutLLM(assess_fn=assess_seq),
         source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
     )
     thread_cfg = new_thread_config("vague-usable-2-rounds")
 
@@ -317,7 +343,9 @@ def test_vague_answer_twice_ends_when_role_or_location_unusable() -> None:
     assert all(not entry.startswith("search:") for entry in final_state["audit_log"])
 
 
-def test_broaden_runs_all_three_attempts_single_query_each_within_caps() -> None:
+def test_broaden_runs_all_three_attempts_single_query_each_within_caps(
+    tmp_path: Path,
+) -> None:
     az_queries: list[str] = []
     js_queries: list[str] = []
 
@@ -353,7 +381,11 @@ def test_broaden_runs_all_three_attempts_single_query_each_within_caps() -> None
             jsearch=JSearchClient("jkey", config=cfg, transport=httpx.MockTransport(js_handler)),
         )
 
-    graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory)
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
     final_state = graph.invoke(
         {"raw_request": "Data Analyst, Bangalore"},
         config=new_thread_config("broaden-cap"),
@@ -379,7 +411,7 @@ def test_broaden_runs_all_three_attempts_single_query_each_within_caps() -> None
     assert final_state["search_plan"].max_days_old == 90
 
 
-def test_reached_cap_is_one_note_not_error_and_skips_source() -> None:
+def test_reached_cap_is_one_note_not_error_and_skips_source(tmp_path: Path) -> None:
     az_calls = 0
     js_calls = 0
 
@@ -416,6 +448,7 @@ def test_reached_cap_is_one_note_not_error_and_skips_source() -> None:
         adzuna_max_calls_per_run=1,
         jsearch_max_pages_per_search=2,
         jsearch_max_credits_per_run=1,
+        output_dir=tmp_path / "outputs",
     )
     graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory, config=cfg)
     final_state = graph.invoke(
@@ -433,7 +466,7 @@ def test_reached_cap_is_one_note_not_error_and_skips_source() -> None:
     assert len(final_state["relevant_postings"]) == 4
 
 
-def test_one_source_failing_does_not_stop_run() -> None:
+def test_one_source_failing_does_not_stop_run(tmp_path: Path) -> None:
     def source_factory() -> RunSources:
         cfg = ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3, max_retries=0)
         return RunSources(
@@ -455,7 +488,11 @@ def test_one_source_failing_does_not_stop_run() -> None:
             ),
         )
 
-    graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory)
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
     final_state = graph.invoke(
         {"raw_request": "Data Analyst, Bangalore"},
         config=new_thread_config("one-source-fails"),
@@ -464,10 +501,11 @@ def test_one_source_failing_does_not_stop_run() -> None:
     assert len(final_state["relevant_postings"]) == 20
     assert final_state["total_matches"] is None
     assert any("AdzunaServerError" in err for err in final_state["errors"])
-    assert final_state["brief"].startswith("Brief stub for Data Analyst")
+    assert final_state["market_brief"] is not None
+    assert "Scout analysed 20 relevant posting(s)" in final_state["brief"]
 
 
-def test_both_sources_failing_finishes_cleanly_with_errors() -> None:
+def test_both_sources_failing_finishes_cleanly_with_errors(tmp_path: Path) -> None:
     def source_factory() -> RunSources:
         cfg = ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3, max_retries=0)
         return RunSources(
@@ -484,7 +522,11 @@ def test_both_sources_failing_finishes_cleanly_with_errors() -> None:
             ),
         )
 
-    graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory)
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
     final_state = graph.invoke(
         {"raw_request": "Data Analyst, Bangalore"},
         config=new_thread_config("both-fail"),
@@ -493,10 +535,11 @@ def test_both_sources_failing_finishes_cleanly_with_errors() -> None:
     assert final_state["relevant_postings"] == []
     assert any("AdzunaAuthError" in err for err in final_state["errors"])
     assert any("JSearchAuthError" in err for err in final_state["errors"])
-    assert final_state["brief"].startswith("Brief stub for Data Analyst")
+    assert final_state["market_brief"] is not None
+    assert "0 relevant posting(s)" in final_state["brief"]
 
 
-def test_llm_failures_and_invalid_tool_calls_never_crash() -> None:
+def test_llm_failures_and_invalid_tool_calls_never_crash(tmp_path: Path) -> None:
     def failing_assess(_: str) -> AssessmentOutput:
         raise RuntimeError("Gemini unavailable")
 
@@ -560,6 +603,7 @@ def test_llm_failures_and_invalid_tool_calls_never_crash() -> None:
     fallback_graph = build_graph(
         llm=FakeScoutLLM(tool_calls_fn=invalid_tools, relevance_fn=failing_relevance),
         source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
     )
     res = fallback_graph.invoke(
         {"raw_request": "Data Analyst, Bangalore"},
@@ -572,7 +616,7 @@ def test_llm_failures_and_invalid_tool_calls_never_crash() -> None:
     assert any("filter LLM failure" in e for e in res["errors"])
 
 
-def test_country_scope_omits_distance_in_initial_plan() -> None:
+def test_country_scope_omits_distance_in_initial_plan(tmp_path: Path) -> None:
     seen_az_params: list[dict[str, str]] = []
 
     def source_factory() -> RunSources:
@@ -597,7 +641,11 @@ def test_country_scope_omits_distance_in_initial_plan() -> None:
             ),
         )
 
-    graph = build_graph(llm=FakeScoutLLM(), source_factory=source_factory)
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
     res = graph.invoke(
         {"raw_request": "Data Analyst in India"},
         config=new_thread_config("country-scope"),
@@ -606,3 +654,72 @@ def test_country_scope_omits_distance_in_initial_plan() -> None:
     assert res["request"].location_scope == "country"
     assert res["search_plan"].distance is None
     assert "distance" not in seen_az_params[0]
+
+
+def test_create_live_run_sources_uses_replace_preserving_custom_config(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("ADZUNA_APP_ID", "az-id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "az-key")
+    monkeypatch.setenv("JSEARCH_API_KEY", "js-key")
+    monkeypatch.setenv("ADZUNA_ALREADY_USED", "7")
+
+    custom = ScoutConfig(
+        request_timeout_seconds=42.0,
+        adzuna_max_calls_per_run=3,
+        usage_ledger_path=tmp_path / "ledger.json",
+    )
+    sources = create_live_run_sources(custom)
+    try:
+        assert sources.adzuna is not None
+        assert sources.jsearch is not None
+        assert sources.adzuna._config.request_timeout_seconds == 42.0
+        assert sources.adzuna._config.max_api_calls == 3
+        assert sources.adzuna._config.adzuna_already_used == 7
+        assert sources.jsearch._config.request_timeout_seconds == 42.0
+    finally:
+        sources.close()
+
+
+def test_broaden_stops_only_when_both_sources_fail_on_latest_attempt(tmp_path: Path) -> None:
+    attempt_calls = 0
+
+    def source_factory() -> RunSources:
+        def az_handler(_: httpx.Request) -> httpx.Response:
+            nonlocal attempt_calls
+            attempt_calls += 1
+            if attempt_calls == 1:
+                return httpx.Response(
+                    200,
+                    json={"count": 50, "results": _make_adzuna_results("az1", 2)},
+                )
+            return httpx.Response(500, json={"error": "down"})
+
+        def js_handler(_: httpx.Request) -> httpx.Response:
+            if attempt_calls == 1:
+                return httpx.Response(200, json={"status": "OK", "data": {"jobs": []}})
+            return httpx.Response(502, json={"error": "down"})
+
+        cfg = ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3, max_retries=0)
+        return RunSources(
+            adzuna=AdzunaClient("id", "key", config=cfg, transport=httpx.MockTransport(az_handler)),
+            jsearch=JSearchClient("jkey", config=cfg, transport=httpx.MockTransport(js_handler)),
+        )
+
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
+    res = graph.invoke(
+        {"raw_request": "Data Analyst, Bangalore"},
+        config=new_thread_config("both-fail-latest"),
+    )
+
+    # Attempt 1 succeeded (<20) -> broadened once; Attempt 2 failed on BOTH sources -> stopped broadening
+    assert res["search_attempts"] == 2
+    assert res["broaden_attempts"] == 1
+    assert res["last_search_both_failed"] is True
+    assert len(res["relevant_postings"]) == 2
+

@@ -1,13 +1,15 @@
 """Typed LangGraph state definition and deterministic state reducers."""
 
 import operator
-from typing import Annotated, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from scout.schemas import (
     ClarificationTurn,
     HiringRequest,
     JobPosting,
+    MarketBrief,
     SearchPlan,
+    SkillBatchResult,
 )
 
 
@@ -36,9 +38,16 @@ class GraphState(TypedDict):
     search_plan: SearchPlan | None
     search_attempts: int
     broaden_attempts: int
+    last_search_both_failed: bool
     total_matches: int | None
     postings: Annotated[list[JobPosting], merge_postings_by_id]
     relevant_postings: list[JobPosting]
+    skill_batches: Annotated[list[SkillBatchResult], operator.add]
+    failed_skill_batches: Annotated[list[int], operator.add]
+    models_used: Annotated[list[str], operator.add]
+    analysis_metrics: dict[str, Any] | None
+    market_brief: MarketBrief | None
+    output_paths: dict[str, str] | None
     stop_reason: str | None
     analysis_summary: str | None
     brief: str | None

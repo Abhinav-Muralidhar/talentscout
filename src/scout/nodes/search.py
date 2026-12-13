@@ -142,8 +142,9 @@ def _plan_calls_from_llm(
     plan: SearchPlan,
     selected_query: str,
     location_scope: str | None,
-) -> tuple[list[_PlannedCall], list[str]]:
+) -> tuple[list[_PlannedCall], list[str], list[str]]:
     notes: list[str] = []
+    models_used: list[str] = []
     prompt = (
         "Call the search_jobs tool ONCE for 'adzuna' and ONCE for 'jsearch' "
         "using ONLY SELECTED_QUERY (never join variants or make extra calls).\n"
@@ -154,19 +155,26 @@ def _plan_calls_from_llm(
     try:
         llm_with_tools = llm.bind_tools([search_jobs])
         response = llm_with_tools.invoke(prompt)
+        used_model = (
+            getattr(llm, "last_model_used", None)
+            or getattr(llm, "model_name", None)
+            or ""
+        )
+        if used_model:
+            models_used.append(str(used_model))
         raw_calls = getattr(response, "tool_calls", None) or []
     except Exception as exc:
         notes.append(
             f"search tool fallback: LLM tool call failed ({type(exc).__name__}); "
             "executed SearchPlan directly."
         )
-        return _fallback_calls(plan, selected_query), notes
+        return _fallback_calls(plan, selected_query), notes, models_used
 
     if not raw_calls:
         notes.append(
             "search tool fallback: model returned no tool calls; executed SearchPlan directly."
         )
-        return _fallback_calls(plan, selected_query), notes
+        return _fallback_calls(plan, selected_query), notes, models_used
 
     by_source: dict[str, _PlannedCall] = {}
     invalid_seen = False
@@ -182,7 +190,7 @@ def _plan_calls_from_llm(
             "search tool fallback: model returned only invalid tool arguments; "
             "executed SearchPlan directly."
         )
-        return _fallback_calls(plan, selected_query), notes
+        return _fallback_calls(plan, selected_query), notes, models_used
 
     if invalid_seen:
         notes.append(
@@ -211,7 +219,7 @@ def _plan_calls_from_llm(
             "search: added missing planned source call to match SearchPlan."
         )
 
-    return ordered_calls, notes
+    return ordered_calls, notes, models_used
 
 
 def _record_cap_note_once(
@@ -231,26 +239,26 @@ def _record_cap_note_once(
 def make_search_node(
     llm: ScoutLLM,
     get_run_sources: Callable[[str], RunSources],
-    config: ScoutConfig,
+    scout_config: ScoutConfig,
 ):
     """Build the search node executing one validated query per source."""
 
     def search_node(
         state: GraphState,
-        runnable_config: RunnableConfig | None = None,
+        config: RunnableConfig | None = None,
     ) -> dict[str, Any]:
         plan = state["search_plan"]
         request = state["request"]
         assert plan is not None and request is not None
 
-        configurable = (runnable_config or {}).get("configurable") or {}
+        configurable = (config or {}).get("configurable") or {}
         thread_id = str(configurable.get("thread_id") or "default")
         attempt_index = state.get("search_attempts") or 0
         is_primary_search = attempt_index == 0
         sources = get_run_sources(thread_id)
 
         selected_query = _select_query_for_attempt(plan, attempt_index)
-        planned_calls, planning_notes = _plan_calls_from_llm(
+        planned_calls, planning_notes, search_models = _plan_calls_from_llm(
             llm,
             plan,
             selected_query,
@@ -273,21 +281,21 @@ def make_search_node(
 
             if call.source == "adzuna":
                 assert isinstance(client, AdzunaClient)
-                if client.api_calls_used >= config.adzuna_max_calls_per_run:
+                if client.api_calls_used >= scout_config.adzuna_max_calls_per_run:
                     _record_cap_note_once(
                         "adzuna",
-                        f"call cap reached ({config.adzuna_max_calls_per_run}/{config.adzuna_max_calls_per_run}).",
+                        f"call cap reached ({scout_config.adzuna_max_calls_per_run}/{scout_config.adzuna_max_calls_per_run}).",
                         existing_assumptions,
                         new_assumptions,
                     )
                     continue
             else:
                 assert isinstance(client, JSearchClient)
-                remaining_credits = config.jsearch_max_credits_per_run - client.credits_used
+                remaining_credits = scout_config.jsearch_max_credits_per_run - client.credits_used
                 if remaining_credits <= 0:
                     _record_cap_note_once(
                         "jsearch",
-                        f"credit cap reached ({config.jsearch_max_credits_per_run}/{config.jsearch_max_credits_per_run}).",
+                        f"credit cap reached ({scout_config.jsearch_max_credits_per_run}/{scout_config.jsearch_max_credits_per_run}).",
                         existing_assumptions,
                         new_assumptions,
                     )
@@ -314,8 +322,8 @@ def make_search_node(
                 else:
                     assert isinstance(client, JSearchClient)
                     page_budget = min(
-                        _jsearch_pages_for_attempt(attempt_index, config),
-                        config.jsearch_max_credits_per_run - client.credits_used,
+                        _jsearch_pages_for_attempt(attempt_index, scout_config),
+                        scout_config.jsearch_max_credits_per_run - client.credits_used,
                     )
                     result = client.search(
                         query=f"{call.query} in {call.location}",
@@ -340,11 +348,16 @@ def make_search_node(
                     f"{call.source} ({call.query}): {type(exc).__name__}: {exc}"
                 )
 
+        both_sources_failed = (
+            sources_succeeded == 0 and len(new_errors) >= len(VALID_SOURCES)
+        )
         updates: dict[str, Any] = {
             "postings": collected,
             "search_attempts": attempt_index + 1,
+            "last_search_both_failed": both_sources_failed,
             "errors": new_errors,
             "assumptions": new_assumptions,
+            "models_used": search_models,
             "audit_log": [
                 f"search: attempt {attempt_index + 1} ({plan.stage}, query={selected_query!r}) "
                 f"collected {len(collected)} postings across {sources_succeeded} source(s), "

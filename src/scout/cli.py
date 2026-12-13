@@ -19,7 +19,7 @@ from scout.graph import build_graph, new_thread_config
 from scout.nodes.search import RunSources
 from scout.services.adzuna import AdzunaClient
 from scout.services.jsearch import JSearchClient
-from scout.services.llm import FakeScoutLLM, ScoutLLM, create_gemini_llm
+from scout.services.llm import FakeScoutLLM, ScoutLLM, create_live_llm
 
 
 def create_saved_jobs_sources(config: ScoutConfig) -> RunSources:
@@ -80,14 +80,20 @@ def run_cli_session(
 ) -> dict[str, object]:
     """Run one interactive Talent Market Scout session through the graph."""
     cfg = config or ScoutConfig()
-    llm: ScoutLLM = FakeScoutLLM() if fake_llm else create_gemini_llm(cfg)
+    llm: ScoutLLM = FakeScoutLLM() if fake_llm else create_live_llm(cfg)
     source_factory = (
         (lambda: create_saved_jobs_sources(cfg)) if saved_jobs else None
     )
     graph = build_graph(llm=llm, source_factory=source_factory, config=cfg)
-    run_config = new_thread_config()
+    run_config = new_thread_config(max_concurrency=cfg.skill_max_concurrency)
 
-    result = graph.invoke({"raw_request": raw_request}, config=run_config)
+    initial_input: dict[str, object] = {"raw_request": raw_request}
+    if saved_jobs:
+        initial_input["assumptions"] = [
+            "Data source: saved probe files (.cache/probe/) — not live API data."
+        ]
+
+    result = graph.invoke(initial_input, config=run_config)
     while True:
         snapshot = graph.get_state(run_config)
         if not snapshot.interrupts:
@@ -101,15 +107,8 @@ def run_cli_session(
         result = graph.invoke(Command(resume=answer), config=run_config)
 
     if saved_jobs:
-        saved_note = (
-            "Data source: saved probe files (.cache/probe/) — not live API data."
-        )
-        assumptions = list(result.get("assumptions") or [])
-        if saved_note not in assumptions:
-            assumptions.append(saved_note)
         result = {
             **result,
-            "assumptions": assumptions,
             "brief": f"[SAVED DATA - NOT LIVE] {result.get('brief') or ''}".strip(),
         }
 
@@ -127,7 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--fake-llm",
         action="store_true",
-        help="Use deterministic FakeScoutLLM instead of live Gemini",
+        help="Use deterministic FakeScoutLLM instead of live Gemini/Groq",
     )
     parser.add_argument(
         "--offline",
@@ -155,6 +154,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Brief: {result.get('brief')}")
     print(f"Total matches (Adzuna primary): {result.get('total_matches')}")
     print(f"Relevant postings: {len(result.get('relevant_postings') or [])}")
+
+    market_brief = result.get("market_brief")
+    if market_brief is not None:
+        print(f"Outlook: {market_brief.outlook_label} ({market_brief.outlook_proxy_disclaimer})")
+        print(f"Models used: {market_brief.run_notes.models_used}")
+    if result.get("output_paths"):
+        print(f"Saved outputs: {result['output_paths']}")
     if result.get("qa_history"):
         print("Q&A History:")
         for turn in result["qa_history"]:
