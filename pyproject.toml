@@ -1,0 +1,9 @@
+[project]
+name = "talentscout"
+version = "0.1.0"
+description = "Talent Market Scout Agent"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

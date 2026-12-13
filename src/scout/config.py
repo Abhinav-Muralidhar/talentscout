@@ -1,0 +1,89 @@
+"""Configuration constants and runtime settings for Talent Market Scout."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+ADZUNA_BASE_URL = "https://api.adzuna.com/v1/api/jobs"
+ADZUNA_DEFAULT_SALARY_PERIOD = "annual"
+
+JSEARCH_BASE_URL = "https://api.openwebninja.com/jsearch"
+JSEARCH_SEARCH_ENDPOINT = "/search-v2"
+JSEARCH_ALLOWED_DATE_POSTED: frozenset[str] = frozenset(
+    {"all", "today", "3days", "week", "month"}
+)
+
+SUPPORTED_COUNTRIES: frozenset[str] = frozenset(
+    {
+        "at",
+        "au",
+        "be",
+        "br",
+        "ca",
+        "ch",
+        "de",
+        "es",
+        "fr",
+        "gb",
+        "in",
+        "it",
+        "mx",
+        "nl",
+        "nz",
+        "pl",
+        "sg",
+        "us",
+        "za",
+    }
+)
+
+COUNTRY_CURRENCY: dict[str, str] = {
+    "at": "EUR",
+    "au": "AUD",
+    "be": "EUR",
+    "br": "BRL",
+    "ca": "CAD",
+    "ch": "CHF",
+    "de": "EUR",
+    "es": "EUR",
+    "fr": "EUR",
+    "gb": "GBP",
+    "in": "INR",
+    "it": "EUR",
+    "mx": "MXN",
+    "nl": "EUR",
+    "nz": "NZD",
+    "pl": "PLN",
+    "sg": "SGD",
+    "us": "USD",
+    "za": "ZAR",
+}
+
+RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+
+
+@dataclass(frozen=True)
+class ScoutConfig:
+    """Immutable settings for HTTP calls, quotas, caching, search, and thresholds."""
+
+    request_timeout_seconds: float = 10.0
+    max_retries: int = 3
+    max_timeout_retries: int = 1
+    backoff_base_seconds: float = 0.5
+    backoff_max_seconds: float = 8.0
+    default_search_radius_km: int = 50
+    results_per_page: int = 50
+    max_pages_per_query: int = 3
+    max_api_calls: int = 25
+    adzuna_monthly_limit: int = 25
+    adzuna_per_minute_limit: int = 5
+    adzuna_already_used: int = 0
+    jsearch_max_credits_per_run: int = 5
+    jsearch_monthly_limit: int = 200
+    cache_dir: Path = Path(".cache/adzuna")
+    jsearch_cache_dir: Path = Path(".cache/jsearch")
+    probe_cache_dir: Path = Path(".cache/probe")
+    usage_ledger_path: Path = Path(".cache/usage_ledger.json")
+    cache_ttl_seconds: int = 86_400
+    source_order: tuple[str, ...] = ("adzuna", "jsearch")
+    min_description_length: int = 40
+    min_sample_postings: int = 10
