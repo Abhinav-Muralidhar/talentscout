@@ -1,6 +1,9 @@
 """End-to-end Milestone 2 LangGraph workflow tests using fakes (no live calls)."""
 
+import json
+import logging
 from pathlib import Path
+import re
 
 import httpx
 from langchain_core.messages import AIMessage
@@ -8,11 +11,19 @@ from langgraph.types import Command
 
 from scout.config import ScoutConfig
 from scout.graph import build_graph, create_live_run_sources, new_thread_config
+from scout.nodes.filter import make_filter_node
 from scout.nodes.search import RunSources
-from scout.schemas import AssessmentOutput
+from scout.schemas import (
+    AssessmentOutput,
+    HiringRequest,
+    JobPosting,
+    SearchPlan,
+    TitleRelevanceBatch,
+    TitleRelevanceDecision,
+)
 from scout.services.adzuna import AdzunaClient
 from scout.services.jsearch import JSearchClient
-from scout.services.llm import FakeScoutLLM
+from scout.services.llm import FakeScoutLLM, FallbackScoutLLM, GroqScoutLLM
 
 
 def _make_adzuna_results(prefix: str, count: int, title: str = "Data Analyst") -> list[dict]:
@@ -723,4 +734,182 @@ def test_broaden_stops_only_when_both_sources_fail_on_latest_attempt(tmp_path: P
     assert res["broaden_attempts"] == 1
     assert res["last_search_both_failed"] is True
     assert len(res["relevant_postings"]) == 2
+
+
+def test_filter_uses_short_keys_retries_missing_once_keyword_fallback_and_logs_per_source(
+    caplog,
+) -> None:
+    long_ids = [f"veryLongBase64JSearchId_{i}_" + ("y8P==" * 35) for i in range(3)]
+    postings = [
+        JobPosting(
+            id="az_1",
+            source="adzuna",
+            title="Data Analyst",
+            location="Bangalore",
+            description="desc",
+            url="https://adzuna.in/1",
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id="az_2",
+            source="adzuna",
+            title="Senior Data Analyst",
+            location="Bangalore",
+            description="desc",
+            url="https://adzuna.in/2",
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id=long_ids[0],
+            source="jsearch",
+            title="Analytics Specialist",  # LLM says relevant on retry, keyword wouldn't match
+            location="Bangalore",
+            description="desc " * 150,
+            url="https://example.com/0",
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id=long_ids[1],
+            source="jsearch",
+            title="Data Engineer",  # still missing after retry -> rejected by keyword fallback
+            location="Bangalore",
+            description="desc " * 150,
+            url="https://example.com/1",
+            salary_is_predicted=False,
+        ),
+        JobPosting(
+            id=long_ids[2],
+            source="jsearch",
+            title="Lead Data Analyst",  # still missing after retry -> accepted by keyword fallback
+            location="Bangalore",
+            description="desc " * 150,
+            url="https://example.com/2",
+            salary_is_predicted=False,
+        ),
+    ]
+
+    prompts: list[str] = []
+
+    def relevance_with_omissions(prompt: str) -> TitleRelevanceBatch:
+        prompts.append(prompt)
+        match = re.search(r"TITLES_JSON:\s*(\[.*\])", prompt, re.DOTALL)
+        items = json.loads(match.group(1))
+        if len(prompts) == 1:
+            assert [it["key"] for it in items] == ["p1", "p2", "p3", "p4", "p5"]
+            return TitleRelevanceBatch(
+                decisions=[
+                    TitleRelevanceDecision(key="p1", relevant=True),
+                    TitleRelevanceDecision(key="p2", relevant=True),
+                    # p3, p4, p5 omitted
+                ]
+            )
+        # Single retry on missing 3 postings (remapped p1..p3); p2 & p3 still omitted
+        assert [it["key"] for it in items] == ["p1", "p2", "p3"]
+        return TitleRelevanceBatch(
+            decisions=[TitleRelevanceDecision(key="p1", relevant=True)]
+        )
+
+    filter_node = make_filter_node(FakeScoutLLM(relevance_fn=relevance_with_omissions))
+    with caplog.at_level(logging.INFO, logger="scout.nodes.filter"):
+        out = filter_node(
+            {
+                "request": HiringRequest(role="Data Analyst", country="in", location="Bangalore"),
+                "search_plan": SearchPlan(
+                    title_variants=["Data Analyst"],
+                    country="in",
+                    location="Bangalore",
+                    max_days_old=30,
+                    target_count=20,
+                ),
+                "postings": postings,
+            }
+        )
+
+    assert len(prompts) == 2
+    for prompt in prompts:
+        assert '"source"' not in prompt
+        for real_id in long_ids:
+            assert real_id not in prompt
+
+    kept_ids = [p.id for p in out["relevant_postings"]]
+    assert kept_ids == ["az_1", "az_2", long_ids[0], long_ids[2]]
+    assert any("omitted verdict for 2 posting(s)" in a for a in out["assumptions"])
+    assert "adzuna(accepted=2, rejected=0), jsearch(accepted=2, rejected=1)" in out["audit_log"][0]
+    assert "missing_verdict_fallback=2" in out["audit_log"][0]
+    assert any(
+        "adzuna(accepted=2, rejected=0), jsearch(accepted=2, rejected=1)" in rec.message
+        for rec in caplog.records
+    )
+
+
+def test_groq_fallback_records_exact_step_and_error_type_only(tmp_path: Path) -> None:
+    base_fake = FakeScoutLLM()
+    secret_marker = "DO_NOT_LEAK_THIS_RAW_ERROR_DETAIL"
+
+    class _SelectiveFailPrimary:
+        def with_structured_output(self, schema):
+            if schema is TitleRelevanceBatch:
+                class _FailFilter:
+                    def invoke(self, _):
+                        raise TimeoutError(secret_marker)
+
+                return _FailFilter()
+            return base_fake.with_structured_output(schema)
+
+        def bind_tools(self, tools):
+            return base_fake.bind_tools(tools)
+
+    class _FakeChatGroq:
+        def with_structured_output(self, schema, **kwargs):
+            return base_fake.with_structured_output(schema)
+
+        def bind_tools(self, tools):
+            return base_fake.bind_tools(tools)
+
+    llm = FallbackScoutLLM(
+        primary=_SelectiveFailPrimary(),
+        primary_name="gemini-3.5-flash-lite",
+        fallback=GroqScoutLLM(_FakeChatGroq()),  # type: ignore[arg-type]
+        fallback_name="openai/gpt-oss-120b",
+    )
+
+    def source_factory() -> RunSources:
+        cfg = ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3)
+        az = AdzunaClient(
+            "id",
+            "key",
+            config=cfg,
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(
+                    200,
+                    json={"count": 40, "results": _make_adzuna_results("az", 20)},
+                )
+            ),
+        )
+        js = JSearchClient(
+            "jkey",
+            config=cfg,
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, json={"status": "OK", "data": {"jobs": []}})
+            ),
+        )
+        return RunSources(adzuna=az, jsearch=js)
+
+    graph = build_graph(
+        llm=llm,
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
+    res = graph.invoke(
+        {"raw_request": "Data Analyst, Bangalore"},
+        config=new_thread_config("step-fallback-note"),
+    )
+
+    assumptions = res["market_brief"].run_notes.assumptions
+    assert "LLM fallback at filter: used openai/gpt-oss-120b (TimeoutError)." in assumptions
+    assert all(secret_marker not in note for note in assumptions)
+    assert res["market_brief"].run_notes.models_used == [
+        "gemini-3.5-flash-lite",
+        "openai/gpt-oss-120b",
+    ]
 

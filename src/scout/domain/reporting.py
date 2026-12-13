@@ -21,6 +21,7 @@ from scout.schemas import (
 )
 
 _NUMBER_RE = re.compile(r"(?<![a-zA-Z0-9_])\d[\d,]*(?:\.\d+)?(?![a-zA-Z])")
+_STALE_PHRASE_RE = re.compile(r"\bstale\s+(?:days|threshold)\b", re.IGNORECASE)
 _INSIGHT_ORDER: tuple[str, ...] = (
     "demand.relevant_count",
     "salary.median",
@@ -64,6 +65,103 @@ def _numbers_match_metric(text: str, allowed_numbers: Sequence[float]) -> bool:
     return True
 
 
+def build_what_this_means(
+    metric_key: str,
+    analysis: Mapping[str, Any],
+    request: HiringRequest | None,
+) -> str:
+    """Return one deterministic CSM action line strictly supported by metric_key."""
+    relevant_count = int(analysis.get("relevant_count") or 0)
+
+    if metric_key == "demand.relevant_count":
+        total = analysis.get("total_matches")
+        if relevant_count < 10:
+            return (
+                "Confirm whether the client can widen role title or location criteria before "
+                f"locking timelines (only {relevant_count} relevant posting(s) matched)."
+            )
+        if total is not None:
+            return (
+                f"Scope sourcing effort to {relevant_count} verified title matches rather than "
+                f"{total} raw search hits when planning outreach with the client."
+            )
+        return f"Prioritise outreach and screening across these {relevant_count} verified role matches."
+
+    if metric_key == "demand.total_matches":
+        total = analysis.get("total_matches")
+        return (
+            f"Anchor client volume updates on {relevant_count} verified title matches rather than "
+            f"{total} unscreened search hits."
+        )
+
+    if metric_key == "salary.median":
+        sal = analysis.get("salary") or {}
+        sample_size = int(sal.get("sample_size") or 0)
+        if sample_size < 5:
+            return (
+                "Confirm the budget directly with the client before quoting a band "
+                f"(only {sample_size}/{relevant_count} posting(s) disclosed verified annual pay)."
+            )
+        return (
+            f"Use {sal['currency']} {sal['p25']:,.0f}-{sal['p75']:,.0f} "
+            f"(median {sal['currency']} {sal['median']:,.0f}) to calibrate budget expectations "
+            f"with the client ({sample_size} disclosed posting(s))."
+        )
+
+    if metric_key.startswith("skills.top_"):
+        top_skills = analysis.get("top_skills") or []
+        full_n = int(analysis.get("full_descriptions_analysed") or 0)
+        rank = int(metric_key.rsplit("_", 1)[-1]) - 1
+        if 0 <= rank < len(top_skills):
+            target = top_skills[rank]
+            if rank == 0:
+                tied = [
+                    s["skill"]
+                    for s in top_skills
+                    if s["posting_count"] == target["posting_count"]
+                ]
+                skill_names = ", ".join(tied) if len(tied) >= 2 else target["skill"]
+            else:
+                skill_names = target["skill"]
+            return (
+                f"Confirm with the client which of {skill_names} ({target['posting_count']}/{full_n} "
+                "full descriptions) are hard screening cutoffs versus trainable before reviewing profiles."
+            )
+
+    if metric_key == "employers.top_1":
+        top_employers = analysis.get("top_employers") or []
+        if top_employers:
+            emp = top_employers[0]
+            distinct = int(analysis.get("distinct_employers") or 0)
+            return (
+                f"Review {emp['employer']}'s {emp['posting_count']} posting(s) with the client "
+                f"as a local role benchmark across {distinct} hiring employer(s)."
+            )
+
+    if metric_key == "recency.older_than_stale_days":
+        rec = analysis.get("recency") or {}
+        dated = int(rec.get("dated_count") or 0)
+        older = int(rec.get("older_than_stale_days") or 0)
+        stale_days = int(rec.get("stale_days") or 21)
+        if analysis.get("using_saved_data"):
+            return (
+                "Run a live search before citing posting age to the client, because saved probe "
+                f"timestamps reflect capture time ({older}/{dated} older than {stale_days} days)."
+            )
+        if dated > 0 and older * 2 >= dated:
+            return (
+                "Ask the client if strict role criteria are slowing turnaround before launch "
+                f"({older}/{dated} dated postings are older than {stale_days} days)."
+            )
+        return (
+            f"Keep client shortlist feedback fast, as {dated - older}/{dated} dated postings "
+            f"appeared within {stale_days} days."
+        )
+
+    role = request.role if request else "target role"
+    return f"Review this {role} metric with the client before finalizing intake criteria."
+
+
 def _template_insight_for_key(
     metric_key: str,
     analysis: Mapping[str, Any],
@@ -88,11 +186,18 @@ def _template_insight_for_key(
         text = f"Primary Adzuna search reported {entry['value']} total matches across {analysis['relevant_count']} analysed postings."
     elif metric_key == "salary.median":
         sal = analysis["salary"]
-        text = (
-            f"Verified annual median pay is {sal['currency']} {sal['median']:,.0f} "
-            f"(middle 50%: {sal['currency']} {sal['p25']:,.0f}-{sal['p75']:,.0f}, "
-            f"disclosure {sal['disclosure_share_pct']}%)."
-        )
+        if int(sal.get("sample_size") or 0) < 5:
+            text = (
+                f"Verified annual pay data is too thin to headline a median "
+                f"(disclosed in {sal['sample_size']}/{analysis['relevant_count']} postings, "
+                f"{sal['disclosure_share_pct']}%; minimum 5 required)."
+            )
+        else:
+            text = (
+                f"Verified annual median pay is {sal['currency']} {sal['median']:,.0f} "
+                f"(middle 50%: {sal['currency']} {sal['p25']:,.0f}-{sal['p75']:,.0f}, "
+                f"disclosure {sal['disclosure_share_pct']}%)."
+            )
     elif metric_key == "skills.top_1":
         top_skills = analysis["top_skills"]
         top_skill = top_skills[0]
@@ -127,6 +232,7 @@ def _template_insight_for_key(
 
     return GroundedInsight(
         text=text,
+        what_this_means=build_what_this_means(metric_key, analysis, request),
         metric_key=metric_key,
         n=int(entry["n"]),
         confidence=entry["confidence"],
@@ -172,8 +278,29 @@ def validate_insights(
             continue
 
         allowed_numbers = entry.get("allowed_numbers") or []
+        sal_sample = int((analysis.get("salary") or {}).get("sample_size") or 0)
         if not _numbers_match_metric(insight.text, allowed_numbers):
             rejected_keys.append(f"{key} (number mismatch)")
+            fallback_item = _template_insight_for_key(key, analysis, request)
+            if fallback_item is not None:
+                accepted.append(fallback_item)
+                seen_keys.add(key)
+            continue
+
+        if _STALE_PHRASE_RE.search(insight.text):
+            rejected_keys.append(f"{key} (vague stale wording)")
+            fallback_item = _template_insight_for_key(key, analysis, request)
+            if fallback_item is not None:
+                accepted.append(fallback_item)
+                seen_keys.add(key)
+            continue
+
+        if (
+            key == "salary.median"
+            and sal_sample < 5
+            and "too thin" not in insight.text.lower()
+        ):
+            rejected_keys.append(f"{key} (thin pay guard)")
             fallback_item = _template_insight_for_key(key, analysis, request)
             if fallback_item is not None:
                 accepted.append(fallback_item)
@@ -183,6 +310,7 @@ def validate_insights(
         accepted.append(
             GroundedInsight(
                 text=insight.text,
+                what_this_means=build_what_this_means(key, analysis, request),
                 metric_key=key,
                 n=int(entry["n"]),
                 confidence=entry["confidence"],
@@ -232,10 +360,16 @@ def build_executive_summary(
         else "no repeated skills met the minimum 2-mention threshold"
     )
     sal = analysis.get("salary") or {}
-    if sal.get("sample_size", 0) > 0 and sal.get("median") is not None:
+    sal_n = int(sal.get("sample_size") or 0)
+    if sal_n >= 5 and sal.get("median") is not None:
         pay_phrase = (
             f"verified annual median pay is {sal['currency']} {sal['median']:,.0f} "
-            f"(n={sal['sample_size']})"
+            f"(n={sal_n})"
+        )
+    elif sal_n > 0:
+        pay_phrase = (
+            f"verified pay data is too thin to headline a median "
+            f"(n={sal_n}; minimum 5 required)"
         )
     else:
         pay_phrase = "no verified annual salary data was disclosed"
@@ -358,6 +492,8 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
             lines.append(
                 f"- {insight.text} (based on {insight.n} postings, confidence: {insight.confidence}, metric: `{insight.metric_key}`)"
             )
+            if insight.what_this_means:
+                lines.append(f"  - **What this means:** {insight.what_this_means}")
     else:
         lines.append("- No validated metric-cited insights generated.")
 

@@ -210,7 +210,7 @@ class _FallbackRunnable:
     def invoke(self, prompt_input: Any) -> Any:
         try:
             result = self._build(self._owner.primary).invoke(prompt_input)
-            self._owner._record_model(self._owner.primary_name)
+            self._owner._record_call(self._owner.primary_name, fallback_reason=None)
             return result
         except Exception as primary_exc:
             if self._owner.fallback is None:
@@ -219,14 +219,18 @@ class _FallbackRunnable:
                     "no fallback LLM configured."
                 ) from None
 
+            primary_error_type = type(primary_exc).__name__
             primary_kind = (
                 "token-limit error"
                 if is_token_limit_error(primary_exc)
-                else type(primary_exc).__name__
+                else primary_error_type
             )
             try:
                 result = self._build(self._owner.fallback).invoke(prompt_input)
-                self._owner._record_model(self._owner.fallback_name)
+                self._owner._record_call(
+                    self._owner.fallback_name,
+                    fallback_reason=primary_error_type,
+                )
                 return result
             except Exception as fallback_exc:
                 fallback_kind = (
@@ -256,19 +260,28 @@ class FallbackScoutLLM:
         self.fallback = fallback
         self.fallback_name = fallback_name
         self._lock = threading.Lock()
+        self._local = threading.local()
         self._models_used: list[str] = []
-        self._last_model_used: str | None = None
 
-    def _record_model(self, model_name: str) -> None:
+    def _record_call(
+        self,
+        model_name: str,
+        *,
+        fallback_reason: str | None = None,
+    ) -> None:
         with self._lock:
             if model_name not in self._models_used:
                 self._models_used.append(model_name)
-            self._last_model_used = model_name
+        self._local.last_model_used = model_name
+        self._local.last_fallback_reason = fallback_reason
 
     @property
     def last_model_used(self) -> str | None:
-        with self._lock:
-            return self._last_model_used
+        return getattr(self._local, "last_model_used", None)
+
+    @property
+    def last_fallback_reason(self) -> str | None:
+        return getattr(self._local, "last_fallback_reason", None)
 
     def get_models_used(self) -> list[str]:
         with self._lock:
@@ -277,13 +290,29 @@ class FallbackScoutLLM:
     def reset_models_used(self) -> None:
         with self._lock:
             self._models_used.clear()
-            self._last_model_used = None
+        self._local.last_model_used = None
+        self._local.last_fallback_reason = None
 
     def with_structured_output(self, schema: type[BaseModel]) -> _FallbackRunnable:
         return _FallbackRunnable(self, lambda llm: llm.with_structured_output(schema))
 
     def bind_tools(self, tools: Sequence[Any]) -> _FallbackRunnable:
         return _FallbackRunnable(self, lambda llm: llm.bind_tools(tools))
+
+
+def read_llm_call_metadata(llm: Any, step: str) -> tuple[str | None, str | None]:
+    """Return (model_used, fallback_note) for the latest invoke on the current thread."""
+    used_model = getattr(llm, "last_model_used", None) or getattr(
+        llm, "model_name", None
+    )
+    fallback_reason = getattr(llm, "last_fallback_reason", None)
+    model_str = str(used_model) if used_model else None
+    if fallback_reason and model_str:
+        return (
+            model_str,
+            f"LLM fallback at {step}: used {model_str} ({fallback_reason}).",
+        )
+    return model_str, None
 
 
 class _RunnableFunc:
@@ -447,13 +476,12 @@ def _default_relevance(prompt_text: str) -> TitleRelevanceBatch:
     items = json.loads(items_match.group(1)) if items_match else []
 
     decisions: list[TitleRelevanceDecision] = []
-    for item in items:
+    for idx, item in enumerate(items, start=1):
         title_tokens = set(re.findall(r"[a-z0-9]+", str(item.get("title") or "").lower()))
         is_rel = all(tok in title_tokens for tok in core_tokens) if core_tokens else True
         decisions.append(
             TitleRelevanceDecision(
-                source=str(item["source"]),
-                id=str(item["id"]),
+                key=str(item.get("key") or f"p{idx}"),
                 relevant=is_rel,
                 reason="same role family" if is_rel else "outside role family",
             )
@@ -522,15 +550,27 @@ def _default_narrative(prompt_text: str) -> NarrativeDraft:
         )
     if "salary.median" in registry:
         sal = metrics.get("salary") or {}
-        insights.append(
-            NarrativeInsight(
-                text=(
-                    f"Verified annual median pay is {sal.get('currency')} {sal.get('median'):,.0f} "
-                    f"(P25-P75: {sal.get('currency')} {sal.get('p25'):,.0f}-{sal.get('p75'):,.0f})."
-                ),
-                metric_key="salary.median",
+        if int(sal.get("sample_size") or 0) < 5:
+            insights.append(
+                NarrativeInsight(
+                    text=(
+                        f"Verified annual pay data is too thin to headline a median "
+                        f"({sal.get('sample_size')}/{relevant_count} postings, "
+                        f"{sal.get('disclosure_share_pct')}% disclosure)."
+                    ),
+                    metric_key="salary.median",
+                )
             )
-        )
+        else:
+            insights.append(
+                NarrativeInsight(
+                    text=(
+                        f"Verified annual median pay is {sal.get('currency')} {sal.get('median'):,.0f} "
+                        f"(P25-P75: {sal.get('currency')} {sal.get('p25'):,.0f}-{sal.get('p75'):,.0f})."
+                    ),
+                    metric_key="salary.median",
+                )
+            )
     if "skills.top_1" in registry:
         top_skills = metrics.get("top_skills") or []
         if top_skills:

@@ -82,6 +82,28 @@ def truncate_description(description: str, max_chars: int) -> tuple[str, bool]:
     return description, False
 
 
+def build_excluded_role_terms(
+    role: str | None = None,
+    title_variants: Sequence[str] = (),
+) -> set[str]:
+    """Build exact normalized whole-phrase exclusions for role title and variants."""
+    excluded: set[str] = set()
+    phrases: list[str] = []
+    if role:
+        phrases.append(role)
+    phrases.extend(title_variants)
+
+    for phrase in phrases:
+        cleaned = " ".join(phrase.strip().lower().split())
+        if not cleaned:
+            continue
+        for candidate in (cleaned, normalize_skill(cleaned)):
+            excluded.add(candidate)
+            if not candidate.endswith("s"):
+                excluded.add(f"{candidate}s")
+    return excluded
+
+
 def normalize_skill(raw_skill: str) -> str:
     """Normalize whitespace, casing, and common skill aliases."""
     cleaned = " ".join(raw_skill.strip().lower().split())
@@ -98,6 +120,7 @@ def _term_in_text(term: str, text_lower: str) -> bool:
 def filter_and_normalize_posting_skills(
     raw_skills: Sequence[str],
     posting_text: str,
+    excluded_terms: set[str] | frozenset[str] = frozenset(),
 ) -> list[str]:
     """Keep only skills present in posting_text, normalize aliases, and count once."""
     text_lower = posting_text.lower()
@@ -109,6 +132,8 @@ def filter_and_normalize_posting_skills(
         if not raw_clean:
             continue
         normalized = normalize_skill(raw_clean)
+        if raw_clean in excluded_terms or normalized in excluded_terms:
+            continue
         candidate_terms = (raw_clean, normalized, *_CANONICAL_TERMS.get(normalized, ()))
         if not any(_term_in_text(term, text_lower) for term in candidate_terms):
             continue
@@ -122,6 +147,7 @@ def filter_and_normalize_posting_skills(
 def aggregate_skills(
     batches: Sequence[SkillBatchResult],
     full_descriptions_analysed: int,
+    excluded_terms: set[str] | frozenset[str] = frozenset(),
 ) -> tuple[list[SkillStat], dict[str, list[str]]]:
     """Aggregate normalized skills across batches using full_descriptions_analysed as denominator."""
     counts: dict[str, int] = defaultdict(int)
@@ -133,7 +159,11 @@ def aggregate_skills(
             posting_key = f"{item.source}:{item.id}"
             for skill in item.skills:
                 normalized = normalize_skill(skill)
-                if not normalized or posting_key in seen_postings_per_skill[normalized]:
+                if (
+                    not normalized
+                    or normalized in excluded_terms
+                    or posting_key in seen_postings_per_skill[normalized]
+                ):
                     continue
                 seen_postings_per_skill[normalized].add(posting_key)
                 counts[normalized] += 1

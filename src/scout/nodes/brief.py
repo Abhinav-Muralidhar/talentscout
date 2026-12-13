@@ -18,7 +18,7 @@ from scout.domain.reporting import (
     validate_insights,
 )
 from scout.schemas import NarrativeDraft, RunNotes
-from scout.services.llm import ScoutLLM
+from scout.services.llm import ScoutLLM, read_llm_call_metadata
 from scout.state import GraphState
 
 
@@ -51,6 +51,14 @@ def make_brief_node(
         request = state.get("request")
         metric_registry = analysis.get("metric_registry") or {}
 
+        sal = analysis["salary"]
+        salary_for_prompt = dict(sal)
+        if int(sal.get("sample_size") or 0) < 5:
+            salary_for_prompt["median"] = None
+            salary_for_prompt["p25"] = None
+            salary_for_prompt["p75"] = None
+            salary_for_prompt["thin_pay_data"] = True
+
         prompt_metrics = {
             "request": request.model_dump() if request else None,
             "relevant_count": analysis["relevant_count"],
@@ -60,7 +68,7 @@ def make_brief_node(
             "top_skills": analysis["top_skills"][:5],
             "top_employers": analysis["top_employers"][:5],
             "recency": analysis["recency"],
-            "salary": analysis["salary"],
+            "salary": salary_for_prompt,
             "metric_registry": {
                 k: {
                     "value": v["value"],
@@ -71,6 +79,7 @@ def make_brief_node(
                 for k, v in metric_registry.items()
             },
         }
+        stale_days = int((analysis.get("recency") or {}).get("stale_days") or 21)
         prompt = (
             "Write up to 5 concise market insights covering demand, pay, skills, "
             "employers, and recency (only for categories present in metric_registry).\n"
@@ -78,12 +87,15 @@ def make_brief_node(
             "- Every insight must cite a metric_key from metric_registry.\n"
             "- Any number in your insight text must exactly match allowed_numbers for that metric_key.\n"
             '- Format money as "<CURRENCY> <AMOUNT>" with commas and no decimals (e.g., "INR 825,000").\n'
+            '- If salary.sample_size < 5, state that pay data is too thin and do NOT cite or headline a median.\n'
             '- When citing tied skills, write "each appear in X%" rather than "share a X% posting rate".\n'
+            f'- For recency, write "older than {stale_days} days" explicitly; never write "stale days" or "stale days threshold".\n'
             "- Never invent numbers, percentages, or claims about talent supply.\n"
             f"METRICS_JSON: {json.dumps(prompt_metrics, ensure_ascii=False)}"
         )
 
         new_errors: list[str] = []
+        new_assumptions: list[str] = []
         new_models: list[str] = []
         rejected_keys: list[str] = []
 
@@ -93,12 +105,11 @@ def make_brief_node(
             try:
                 structured_llm = llm.with_structured_output(NarrativeDraft)
                 narrative: NarrativeDraft = structured_llm.invoke(prompt)
-                used_model = (
-                    getattr(llm, "last_model_used", None)
-                    or getattr(llm, "model_name", None)
-                    or "unknown"
-                )
-                new_models.append(str(used_model))
+                used_model, fallback_note = read_llm_call_metadata(llm, "brief")
+                if used_model:
+                    new_models.append(used_model)
+                if fallback_note:
+                    new_assumptions.append(fallback_note)
                 insights, rejected_keys = validate_insights(
                     narrative.insights,
                     analysis,
@@ -115,7 +126,9 @@ def make_brief_node(
         all_models = dedupe_preserve_order(
             [*(state.get("models_used") or []), *new_models]
         )
-        all_assumptions = dedupe_preserve_order(state.get("assumptions") or [])
+        all_assumptions = dedupe_preserve_order(
+            [*(state.get("assumptions") or []), *new_assumptions]
+        )
         all_errors = dedupe_preserve_order([*(state.get("errors") or []), *new_errors])
 
         run_notes = RunNotes(
@@ -156,6 +169,7 @@ def make_brief_node(
             "output_paths": output_paths,
             "brief": executive_summary,
             "models_used": new_models,
+            "assumptions": new_assumptions,
             "errors": new_errors,
             "audit_log": [
                 f"brief: generated MarketBrief ({len(insights)} insights, "

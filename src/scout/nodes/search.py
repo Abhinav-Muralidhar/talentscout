@@ -12,7 +12,7 @@ from scout.config import SUPPORTED_COUNTRIES, ScoutConfig
 from scout.schemas import JobPosting, SearchPlan
 from scout.services.adzuna import AdzunaCallCapError, AdzunaClient
 from scout.services.jsearch import JSearchClient, JSearchCreditCapError
-from scout.services.llm import ScoutLLM
+from scout.services.llm import ScoutLLM, read_llm_call_metadata
 from scout.services.sources import JobSource
 from scout.services.usage import UsageLimitError
 from scout.state import GraphState
@@ -155,13 +155,11 @@ def _plan_calls_from_llm(
     try:
         llm_with_tools = llm.bind_tools([search_jobs])
         response = llm_with_tools.invoke(prompt)
-        used_model = (
-            getattr(llm, "last_model_used", None)
-            or getattr(llm, "model_name", None)
-            or ""
-        )
+        used_model, fallback_note = read_llm_call_metadata(llm, "search")
         if used_model:
-            models_used.append(str(used_model))
+            models_used.append(used_model)
+        if fallback_note:
+            notes.append(fallback_note)
         raw_calls = getattr(response, "tool_calls", None) or []
     except Exception as exc:
         notes.append(

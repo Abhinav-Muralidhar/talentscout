@@ -103,12 +103,11 @@ class SearchPlan(BaseModel):
 
 
 class TitleRelevanceDecision(BaseModel):
-    """Relevance decision for a single posting title."""
+    """Relevance decision for a single posting title keyed by per-batch key."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    source: str = Field(min_length=1)
-    id: str = Field(min_length=1)
+    key: str = Field(min_length=1)
     relevant: bool
     reason: str = ""
 
@@ -258,6 +257,7 @@ class GroundedInsight(BaseModel):
     """Validated insight enriched in Python with exact sample size and posting IDs."""
 
     text: str
+    what_this_means: str = ""
     metric_key: str
     n: int = Field(ge=0)
     confidence: Literal["High", "Medium", "Low"]

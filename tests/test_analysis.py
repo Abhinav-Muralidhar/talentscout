@@ -20,6 +20,7 @@ from scout.domain.reporting import (
     validate_insights,
 )
 from scout.domain.skills import (
+    build_excluded_role_terms,
     filter_and_normalize_posting_skills,
     is_full_description,
     truncate_description,
@@ -206,7 +207,7 @@ def test_confidence_tiers_and_outlook_heuristic_order() -> None:
         recency=RecencyStats(dated_count=30, older_than_stale_days=3, older_than_stale_share=0.1),
         config=cfg,
     )
-    assert (fav_rating, fav_conf) == ("Favourable", "High")
+    assert (fav_rating, fav_conf) == ("Favourable", "Medium")
     assert "Favourable rule fired" in fav_reason
 
     # Verify 21-day boundary in compute_market_analysis
@@ -292,6 +293,7 @@ def test_metric_registry_separate_confidence_n_and_citation_validation() -> None
     assert analysis["demand_confidence"] == "High"
     assert analysis["skills_confidence"] == "Medium"
     assert analysis["salary_confidence"] == "Low"
+    assert analysis["outlook_confidence"] == "Medium"
     assert "Age rule skipped for saved job data" in analysis["outlook_reason"]
     # < 5 salaries -> no salary band in recommendations
     assert analysis["recommendations"]["salary_band"] is None
@@ -307,7 +309,11 @@ def test_metric_registry_separate_confidence_n_and_citation_validation() -> None
         analysis,
         req,
     )
-    assert rejected == ["skills.top_1 (number mismatch)", "fake.metric"]
+    assert rejected == [
+        "skills.top_1 (number mismatch)",
+        "salary.median (number mismatch)",
+        "fake.metric",
+    ]
     assert len(accepted) == 2
     # skills.top_1 was replaced by clean code template with exact numbers (12/12, 100.0%)
     assert accepted[0].metric_key == "skills.top_1"
@@ -315,9 +321,14 @@ def test_metric_registry_separate_confidence_n_and_citation_validation() -> None
     assert accepted[0].n == 12
     assert accepted[0].confidence == "Medium"
     assert len(accepted[0].posting_ids) == 12
+    assert "Confirm with the client" in accepted[0].what_this_means
+    # < 5 salaries -> median replaced by thin-pay template without quoting median
     assert accepted[1].n == 3
     assert accepted[1].confidence == "Low"
     assert accepted[1].posting_ids == ["jsearch:0", "jsearch:1", "jsearch:2"]
+    assert "too thin" in accepted[1].text
+    assert "1,000,000" not in accepted[1].text
+    assert "Confirm the budget directly with the client" in accepted[1].what_this_means
 
     brief_model = build_market_brief_model(
         request=req,
@@ -329,9 +340,12 @@ def test_metric_registry_separate_confidence_n_and_citation_validation() -> None
         run_notes=RunNotes(postings_analysed=35, full_descriptions_analysed=12),
         generated_at=now.isoformat(),
     )
+    assert "too thin" in brief_model.executive_summary
+    assert "1,000,000" not in brief_model.executive_summary
     md = render_market_brief_markdown(brief_model)
     assert "## Recommendations" in md
     assert "based on 12 postings" in md
+    assert "**What this means:**" in md
     assert "jsearch:0" not in md
     assert "midpoint ((salary_min + salary_max) / 2" in md
 
@@ -531,10 +545,10 @@ def test_tied_top_skills_and_money_formatting_in_summary_and_insights() -> None:
             location="Bangalore",
             description="Python SQL " + ("d" * 600),
             url=f"https://example.com/{i}",
-            salary_min=825000 if i < 2 else None,
-            salary_max=825000 if i < 2 else None,
-            salary_period="annual" if i < 2 else None,
-            currency="INR" if i < 2 else None,
+            salary_min=825000,
+            salary_max=825000,
+            salary_period="annual",
+            currency="INR",
             salary_is_predicted=False,
         )
         for i in range(5)
@@ -617,3 +631,86 @@ def test_per_posting_skills_in_json_only_not_markdown() -> None:
     assert "traceable_secret_id_999" in json_str
     assert "per_posting_skills" not in md_str
     assert "traceable_secret_id_999" not in md_str
+
+
+def test_role_title_and_variants_excluded_without_dropping_single_words() -> None:
+    excluded = build_excluded_role_terms(
+        role="Python Developer",
+        title_variants=["Senior Python Developer", "Backend Python Developer"],
+    )
+    assert "python developer" in excluded
+    assert "senior python developer" in excluded
+    assert "python" not in excluded
+
+    filtered = filter_and_normalize_posting_skills(
+        ["Python Developer", "Senior Python Developer", "Python", "SQL", "PostgreSQL"],
+        "Hiring Senior Python Developer with Python, SQL, PostgreSQL.",
+        excluded_terms=excluded,
+    )
+    assert filtered == ["python", "sql", "postgresql"]
+
+    postings = [
+        _posting(f"p{i}", description="Data Analyst with Python and SQL " + ("x" * 600))
+        for i in range(4)
+    ]
+    batch = SkillBatchResult(
+        batch_index=0,
+        posting_skills=[
+            PostingSkills(source="jsearch", id=f"p{i}", skills=["Data Analyst", "Business Data Analyst", "SQL", "Python"])
+            for i in range(4)
+        ],
+        full_descriptions_analysed=4,
+    )
+    analysis = compute_market_analysis(
+        relevant_postings=postings,
+        skill_batches=[batch],
+        total_matches=40,
+        preferred_currency="INR",
+        fallback_role="Data Analyst",
+        excluded_role_phrases=["Data Analyst", "Business Data Analyst"],
+        config=ScoutConfig(),
+    )
+    skill_names = [s["skill"] for s in analysis["top_skills"]]
+    assert "data analyst" not in skill_names
+    assert "business data analyst" not in skill_names
+    assert "sql" in skill_names
+    assert "python" in skill_names
+
+
+def test_outlook_confidence_capped_at_medium_and_stale_phrase_rejected() -> None:
+    now = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+    postings = [
+        _posting(
+            f"p{i}",
+            company=f"Co {i}",
+            created_at=(now - timedelta(days=25 if i < 9 else 3)).isoformat(),
+        )
+        for i in range(55)
+    ]
+    analysis = compute_market_analysis(
+        relevant_postings=postings,
+        skill_batches=[],
+        total_matches=197,
+        preferred_currency="INR",
+        fallback_role="Data Analyst",
+        config=ScoutConfig(),
+        now=now,
+    )
+    assert analysis["demand_confidence"] == "High"
+    assert analysis["outlook_confidence"] == "Medium"
+
+    accepted, rejected = validate_insights(
+        [
+            NarrativeInsight(
+                text="There are 9 postings older than the stale days threshold.",
+                metric_key="recency.older_than_stale_days",
+            )
+        ],
+        analysis,
+        HiringRequest(role="Data Analyst", country="in", location="Bangalore"),
+    )
+    assert rejected == ["recency.older_than_stale_days (vague stale wording)"]
+    assert len(accepted) == 1
+    assert "older than 21 days" in accepted[0].text
+    assert "stale days" not in accepted[0].text.lower()
+    assert "within 21 days" in accepted[0].what_this_means

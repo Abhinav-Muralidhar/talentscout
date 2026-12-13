@@ -4,7 +4,7 @@ from typing import Any
 
 from scout.config import ScoutConfig
 from scout.schemas import BroadenSuggestions, SearchPlan
-from scout.services.llm import ScoutLLM
+from scout.services.llm import ScoutLLM, read_llm_call_metadata
 from scout.state import GraphState
 
 _COUNTRY_DISPLAY_NAME: dict[str, str] = {
@@ -67,13 +67,13 @@ def make_broaden_node(llm: ScoutLLM, config: ScoutConfig):
         try:
             structured_llm = llm.with_structured_output(BroadenSuggestions)
             suggestions = structured_llm.invoke(prompt)
-            used_model = (
-                getattr(llm, "last_model_used", None)
-                or getattr(llm, "model_name", None)
-                or ""
+            used_model, fallback_note = read_llm_call_metadata(
+                llm, f"broaden attempt {next_attempt}"
             )
             if used_model:
-                new_models.append(str(used_model))
+                new_models.append(used_model)
+            if fallback_note:
+                new_assumptions.append(fallback_note)
         except Exception as exc:
             new_errors.append(f"broaden LLM failure: {type(exc).__name__}: {exc}")
             new_assumptions.append(

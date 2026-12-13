@@ -42,12 +42,19 @@ def make_analyse_node(
         )
         using_saved_data = bool(state.get("using_saved_data"))
 
+        excluded_role_phrases: list[str] = []
+        if request and request.role:
+            excluded_role_phrases.append(request.role)
+        if search_plan and search_plan.title_variants:
+            excluded_role_phrases.extend(search_plan.title_variants)
+
         analysis = compute_market_analysis(
             relevant_postings=relevant,
             skill_batches=skill_batches,
             total_matches=state.get("total_matches"),
             preferred_currency=request.currency if request else None,
             fallback_role=request.role if request else None,
+            excluded_role_phrases=excluded_role_phrases,
             config=config,
             date_window_broadened=date_window_broadened,
             using_saved_data=using_saved_data,

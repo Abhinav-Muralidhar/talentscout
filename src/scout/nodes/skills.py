@@ -7,6 +7,7 @@ from langgraph.types import Send
 
 from scout.config import ScoutConfig
 from scout.domain.skills import (
+    build_excluded_role_terms,
     filter_and_normalize_posting_skills,
     is_full_description,
     truncate_description,
@@ -17,7 +18,7 @@ from scout.schemas import (
     SkillBatchOutput,
     SkillBatchResult,
 )
-from scout.services.llm import ScoutLLM
+from scout.services.llm import ScoutLLM, read_llm_call_metadata
 from scout.state import GraphState
 
 
@@ -27,6 +28,7 @@ class SkillBatchInput(TypedDict):
     batch_index: int
     total_batches: int
     postings: list[JobPosting]
+    excluded_skills: list[str]
 
 
 def make_fan_out_skills(config: ScoutConfig):
@@ -37,6 +39,14 @@ def make_fan_out_skills(config: ScoutConfig):
         eligible = [p for p in relevant if is_full_description(p, config)]
         if not eligible:
             return "analyse"
+
+        request = state.get("request")
+        search_plan = state.get("search_plan")
+        excluded_phrases: list[str] = []
+        if request and request.role:
+            excluded_phrases.append(request.role)
+        if search_plan and search_plan.title_variants:
+            excluded_phrases.extend(search_plan.title_variants)
 
         batch_size = max(1, config.skill_batch_size)
         chunks = [
@@ -51,6 +61,7 @@ def make_fan_out_skills(config: ScoutConfig):
                     "batch_index": idx,
                     "total_batches": total_batches,
                     "postings": chunk,
+                    "excluded_skills": excluded_phrases,
                 },
             )
             for idx, chunk in enumerate(chunks)
@@ -81,7 +92,7 @@ def _invoke_skill_batch(
     prompt = (
         "Extract technical and domain skills explicitly mentioned in each posting's "
         "title or description. Only return skills that literally appear in the text; "
-        "never invent or assume unstated skills. "
+        "never invent or assume unstated skills, and do not extract the job title itself as a skill. "
         "Return one entry for every input key (p1, p2, ...) using its exact key.\n"
         f"POSTINGS_JSON: {json.dumps(prompt_items, ensure_ascii=False)}"
     )
@@ -104,6 +115,9 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
     def extract_skills_batch_node(worker_state: SkillBatchInput) -> dict[str, Any]:
         batch_index = worker_state["batch_index"]
         postings = worker_state["postings"]
+        excluded_terms = build_excluded_role_terms(
+            title_variants=worker_state.get("excluded_skills") or ()
+        )
 
         truncated_count = 0
         capped_desc_by_pid: dict[tuple[str, str], str] = {}
@@ -137,13 +151,14 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
             }
 
         models_used: list[str] = []
-        primary_model = (
-            getattr(llm, "last_model_used", None)
-            or getattr(llm, "model_name", None)
-            or "unknown"
+        new_assumptions: list[str] = []
+        primary_model, fallback_note = read_llm_call_metadata(
+            llm, f"extract_skills_batch {batch_index}"
         )
         if primary_model:
-            models_used.append(str(primary_model))
+            models_used.append(primary_model)
+        if fallback_note:
+            new_assumptions.append(fallback_note)
 
         missing_first = [
             p for p in postings if (p.source, p.id) not in returned_by_pid
@@ -155,11 +170,13 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
                     structured_llm, missing_first, capped_desc_by_pid
                 )
                 returned_by_pid.update(retry_returned)
-                retry_model = getattr(llm, "last_model_used", None) or getattr(
-                    llm, "model_name", None
+                retry_model, retry_fallback = read_llm_call_metadata(
+                    llm, f"extract_skills_batch {batch_index} retry"
                 )
-                if retry_model and str(retry_model) not in models_used:
-                    models_used.append(str(retry_model))
+                if retry_model and retry_model not in models_used:
+                    models_used.append(retry_model)
+                if retry_fallback:
+                    new_assumptions.append(retry_fallback)
             except Exception as exc:
                 retry_errors.append(
                     f"skill batch {batch_index} retry failed: {type(exc).__name__}: {exc}"
@@ -175,6 +192,7 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
             verified_skills = filter_and_normalize_posting_skills(
                 returned_by_pid[pid],
                 text_by_pid[pid],
+                excluded_terms=excluded_terms,
             )
             verified_items.append(
                 PostingSkills(
@@ -190,11 +208,12 @@ def make_extract_skills_batch_node(llm: ScoutLLM, config: ScoutConfig):
             missing_postings=missing_ids,
             full_descriptions_analysed=len(verified_items),
             truncated_count=truncated_count,
-            model_used=str(primary_model),
+            model_used=str(primary_model or "unknown"),
         )
         return {
             "skill_batches": [result],
             "models_used": models_used,
+            "assumptions": new_assumptions,
             "errors": retry_errors,
             "audit_log": [
                 f"extract_skills_batch {batch_index}: processed {len(verified_items)}/{len(postings)} posting(s) "

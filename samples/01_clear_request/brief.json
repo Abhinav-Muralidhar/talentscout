@@ -1,0 +1,575 @@
+{
+  "request": {
+    "role": "Data Analyst",
+    "country": "in",
+    "location": "Bangalore",
+    "location_scope": "city",
+    "seniority": null,
+    "work_mode": null,
+    "currency": null
+  },
+  "total_matches": 197,
+  "relevant_count": 58,
+  "sources_breakdown": {
+    "adzuna": 40,
+    "jsearch": 18
+  },
+  "demand_confidence": "High",
+  "skills_confidence": "Medium",
+  "salary_confidence": "Low",
+  "outlook_rating": "Competitive",
+  "outlook_confidence": "Medium",
+  "outlook_is_default": false,
+  "outlook_label": "Competitive",
+  "outlook_proxy_disclaimer": "Demand-only proxy with no talent supply data.",
+  "outlook_reason": "Competitive rule fired: distinct_employers=50 (>= 15).",
+  "executive_summary": "Scout analysed 58 relevant Data Analyst posting(s) in Bangalore against 197 primary Adzuna matches. Across full descriptions, top skills include sql, power bi, python, while verified pay data is too thin to headline a median (n=4; minimum 5 required). Market outlook is rated Competitive (Confidence: Medium).",
+  "top_skills": [
+    {
+      "skill": "sql",
+      "posting_count": 11,
+      "share_pct": 61.1
+    },
+    {
+      "skill": "power bi",
+      "posting_count": 6,
+      "share_pct": 33.3
+    },
+    {
+      "skill": "python",
+      "posting_count": 6,
+      "share_pct": 33.3
+    },
+    {
+      "skill": "excel",
+      "posting_count": 4,
+      "share_pct": 22.2
+    },
+    {
+      "skill": "data analysis",
+      "posting_count": 3,
+      "share_pct": 16.7
+    },
+    {
+      "skill": "etl",
+      "posting_count": 3,
+      "share_pct": 16.7
+    },
+    {
+      "skill": "microsoft azure",
+      "posting_count": 3,
+      "share_pct": 16.7
+    },
+    {
+      "skill": "sap",
+      "posting_count": 3,
+      "share_pct": 16.7
+    },
+    {
+      "skill": "aws",
+      "posting_count": 2,
+      "share_pct": 11.1
+    },
+    {
+      "skill": "databricks",
+      "posting_count": 2,
+      "share_pct": 11.1
+    }
+  ],
+  "per_posting_skills": [
+    {
+      "source": "jsearch",
+      "id": "bkJXRnFpTXN5SlBreXhVeUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVE01WmpGcWRsUnZjRlZyTms1RlRVZDRWblZvYlZkV1ZXNDBVSEo0UjJWclRUWldZMlV4YVVVeFdpMWxjbXBpYTBORlRGbHRiM0JXUlU1M1NGbGxVSGhHYjI1UWNYcEhiVE10YjJGT1RXWTRUSFJpV2pobmRWZzNhRkUyTFRKWVV6UnROMk5NVjIweVoydzFkbEJXU3pGTFgwcG9kSFJPZUZWNk1rRjNRM0UxVTFjMVNWUVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSWRuVlpiRzlYYkU1TlZWUkZTamcyT0ZBMFkxTlpWRUZQTTFOMzozNTQwYmJiNQ",
+      "skills": [
+        "erp systems",
+        "mmis"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "dEQ1eF8xUlJOazFFck9ocEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVVpwV0VvMldYRllUVkp5VVRSYVIwUXlRVFY2ZWs1S1RUVTFNRGxHYW1kMFQydFNaSFpHWkhGSlpscEdVakkyZGxSMGVuaEZZV0pHYWxsSGVHbGlibXBuVlhkc2RHOTZWalY0YjJKQ2NFdGpYM3ByVlZOemJWbFlWMjFxY0cxMVNWbFNWMGt5UWpOUVJHSk9abDlhVFhSd2VuSk9VekIxTkhZemFWVlJOVGh5TUhZMGJGb1NGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSGJqQkJlVVZzUVVaelNYWjBRVzh4ZFRSUmRGOTBPWGhTVURGUjpiZjllM2QzZA",
+      "skills": [
+        "sql",
+        "excel"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "Q2hUS0tBNjhBc0RDRDU4WkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVE5OYWxWVGQxbHhkVWhEYVhnemQyRklWV2wzZVRFMmIyNU1hVE5mVUZsb1VVUkJabVpFVG5vNGJUbG9hRFJuUkRacU1rSk1UV28yT0RkNVNEVllTa00xWVd3ek1sRXljMnB4ZDFWR2VVZEpNRnB0ZURScGFFeGtha1JLU0RSVlRreFBRV2wxWTJGS1VtOU5YMjVpYmxaTVIyVTNhSGwyUkRrM2NUWjFkek5DTURFMmFXUVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkR1RYSmhNVWxCV0dONk5EUXpjMVpwZFZaWmMwTkZPSGc1Y0c5QjpjM2I4ODhlOQ",
+      "skills": [
+        "excel",
+        "microsoft office",
+        "sql",
+        "python",
+        "power bi"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "SmlydzQ1Tm1nZHJnb3hzSUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZak5LYW5aQlpYTjVkWFowWVdFd1l6WkRPWHA2TkVwTmNWOVFNakJEYzNKNVVEbEpORlpoV0ZZd1UzVnBkMlpXTkVJeFEzSnRZVEJIYlVsd2JHOU9OM0YwV0hscVRrTlZSVzlpZEU1NVR6YzRUMEpKZVRkUGFYUjVWMFpVTkcxTWVHbExiMU00V1ZGcGMwbFVkR3Q1TlhoTGFWWTJaVkppUVRob2EyaG5OVUptT1hoNk1UWVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVRXdFlTRVJtY2t0NU1raFBPVU5HUzBsb1pHbElkazVxZFdkbjo1MDVmOTUyOQ",
+      "skills": [
+        "power bi",
+        "power apps",
+        "power automate",
+        "sql",
+        "api",
+        "generative ai",
+        "microsoft copilot"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "QVFPV09heEdCRXNCSFU1MEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbEkzYTNCNFMzaHdVazVyYzJob1ltTm1ZV2RqYjNGdVRVTmpiMkpGYjAxQlJGTTJVRlV4U0dReFFsSlBNM1pmTlRjM2NYaGpOelJmVkdWMVYxTkViRUpCUjBSaFdGTkpZMXA2VFdoT04wcDNaWHBzVjNOc2JISlFSbk4wYTNZeE1ubGhVRWM1TTBwQlEzVmFVbXRNYjFKNWMzaDZhbkpGUnpsdVYyODBOR2xhUW0xNVFVVVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkRmRFWlNjSGR4VWxWU1NHWXdZbWx4TTBSb1RrSnJjakpzVm5KUjpmYWZiY2JlOA",
+      "skills": [
+        "sql",
+        "etl",
+        "elt",
+        "python"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "WDRuUjVqdGRSQnJxbXlkTkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZWEJUVFhOalQxQmlZbXhKYUZac09XWk1TbkJLVDNOcWIyNXZTbU5CVjA1UVkwRnplakZXVDB4VU9YaHJkMHhDZW5ob2FteHRaRzF5Y1hvMlkzRm9UR0ptY1hjNVpuUXhVVUUyTkRocFEwWldTemt0ZUVWRlMxUmZVVUo2T1d4S2FUWkJSRm80UVRCVVRtZFBiSHBPY1haalJIaGxaMTl0ZWpFd09GUnJla3R3V1VoSWVDMFNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkR1VFTndOMVZ0TW01cllVb3RlR1JJVjJaV1FtWm5MVFoxUTNGQjplMDU3Zjc4Zg",
+      "skills": [
+        "power bi",
+        "python",
+        "sql",
+        "azure data services",
+        "bigquery",
+        "dataproc",
+        "sap",
+        "dms",
+        "nielsen",
+        "sql database",
+        "data warehouse"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "RGNNSV9pTjM2dXF0RXd0SUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbWwwYmxKM1NEbHlUMnBJYmxWVFpEWmxaM1JOVW5KdFVXTjZkSEZRVW14T1dVbG1aV2hJT0VSVFZtc3dla3R4WnkxNmMya3hTbTFaUkhWWVlYQlFSMUkyTkROaFZ6VklOV2RFUjFoSGNVSkRUVlZyVTBsUU9IbzNlVTlGZDBOdFpHUXlla1ppUTNWTk1qQm5kVmxVVWtoVldFbFZWbGxUUTJWdGFsZEZSRzlETW1sWFN6VVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVlYSTFaRE5pYTJOdFMwMUNhVkUwTm5kWmNFbE1abDk1YnpkUjoyMDI3ZDA4YQ",
+      "skills": [
+        "excel",
+        "power bi",
+        "sas",
+        "r",
+        "databricks",
+        "snowflake",
+        "microsoft azure",
+        "google cloud",
+        "sql",
+        "python"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "NHpwOU9rT2VxRE9MTkxPSEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbFF0TFRWdVQxbHVTMmgyUW5ONldESTNXbFEyUldsbGFHdFZaREZxVldobmJFc3pNSEZXTjFOd1puUk9WVm93TVdkZlNFSjBVemR0VWkxT1RHOTBXR2hTWVVSQlEwOXdhMmxSWkdoTE5XWmpjSGRtU1doaE5UQXRjSEpSU0c5bVVVbHZaVGRwUWtaSWExZDJRMHBxVW1rMk5GRXRaRXN4V0dkYVRVbEJkVGg0U21WbVVGOFNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVRtUXpNWFoxWDFoM2JUbFBUbG95VTJGM2RHWmxhV2RCVGtoUjpmYTIyNmFkZg",
+      "skills": [
+        "enterprise data warehouse",
+        "etl",
+        "sql",
+        "data analysis",
+        "data quality",
+        "data governance",
+        "metadata management",
+        "data profiling",
+        "data mapping",
+        "data validation",
+        "business analytics",
+        "bi reporting",
+        "sql queries"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "MFZ4bU51QjRHdVViemlFT0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXa0Z4VkZkb1ZWcDJaWFJGVkZGM1dEWXRSbE5MVlhsTVVsQnRaVXB2WmpjMlpHMXpYMGxXTkUxNE5FMHpkVW80UVdFelVURXpSVEZwUVU1b1ZYZEpaR2RCTVc5cFVuRnRPV2xRTUc4MVZFdFBlVGhVVTBWcVpWZFRXV1Z6V0ZWWmRXZGxWVmhHTlZSWE9EUmtRMk5vZUhKdFMxOVFVRXd5ZVhjNGMyNUpXVEF4YlZKMU4wSVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkRlFWVkVZbUZMYUhCcE9URkpTVmhmY1hwa1RVdHlRV3hWTlUxMzo0ZTRmM2U3Yg",
+      "skills": [
+        "power bi",
+        "data engineering",
+        "data modelling",
+        "sql",
+        "microsoft azure",
+        "power query",
+        "dax"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "VjFoNjVOMEQzRnBQOWFDdEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVUZrTTJrMlQwODNjbEJtYUZoTWVsSm9WVXhpZG5KV1ZVeHBhRGRxWDJSS1NGUkdVa3BLYjBkc1YySjJaR3R6WkhWb1NYVkVjV3hETW1RMU5rUmFWSFJZWnpScmNWUnVNV2RTWDNsWGJHMWtXbXg2UTFsbmVESjZaVWhGYTFwME9YWlJRa1JCVFVoRWRqQmZSemx2TWpSQ05VVmpla2syTkVneFkxSmtiVlZhYW14c1IyY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkR1MyeE1XVEptVERrd1RrVjJRVXh6Um5aNGEwcHRSUzFhYjNoQjozZmE3MjZlNA",
+      "skills": [
+        "dax",
+        "aws",
+        "power bi",
+        "microsoft azure",
+        "etl",
+        "sql"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "bzFxMmhJN2tSdzNMZ3BJRkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZV0ZqZDJkYVNtNTJZbGREVlc5dlpUTjFlVUp3YlUxNFYyMUxla3h2V1RCclNrNXRhVmczV1VNdGQzWjJYM0JXZUc5V1pIaGFXVEIxUjJoM1oxODVRMWg0TlhsMmNXb3hSVVpmWjNwQk9VTjZRMXBYTkhoR1VqbHlVR0YwUlRGSGRVRjNiREJHUW5WUFpXOXllSFZtVGtWVWJVUnRVV3M0UlY5VGJGbHdXSEV3TFZrd1IyOFNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSWJYRXpPRTB5T0VNdGIxTk1OVVJNYWpWdFlsZGtjVVZMYkZSQjo1OWFmMTg4Mw",
+      "skills": [
+        "sql",
+        "python",
+        "databricks",
+        "sap",
+        "erp",
+        "azure ai foundry",
+        "copilot studio",
+        "power platform",
+        "github",
+        "react",
+        "typescript",
+        "rest apis"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "T2tkMFh3NnhKVkpJREJqeEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXV1U0TFZWTFRuTXpkazlCTTBSTmQyNHRjMUEyUlc1NWJFeDNUMHhyVW5obGFucGFjVXgzUVZRd09VVnNjMjg1TjJ0U1ZVTm5RVEJ6WDJkak9WVklUbGxWV0hCdVNFeG1WRkkwYmpWbVlrZHFka2w2UVRoT2J6Qm5MVEkwYmpkWGIyNWpiRTgyTW5oVFdXRjVNRGh4ZG5ScU9XRm9VSEJ4WkhGclYxWTVNRXQ1UlhoSVNYSVNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSU5UYzFWMHg2WldaUk1XWlpkRmxYZDJOV2QyeGpOMms0YTJaQjo2OWVmZTYxZA",
+      "skills": [
+        "aws",
+        "google cloud",
+        "servicenow",
+        "python",
+        "sql",
+        "react",
+        "javascript",
+        "css",
+        "rest apis"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "ZXUzSXE0a1cxX0FuZWcxZUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbko1WTJreFJsbE9NMmhhZFhabE0yNVJXQzF0WVdkUVZUbDZWRzFWT0RoTE9IUnJOV2RPYm1scVVGWjRXbTlWU0VkUmVtRjNOREp6VVZaSFpHWlhlVlJLUmswd2IybDRjSEpVV0daYVVHNTNUR2Q2Y0hCTk1FMDNNakJ5V0ZZNU1XeDFWSEJmVDFKQ1JHNU9WVVo1YkdKdFQxcHBjM1ZtU1hWU1pUWnFlRmhUV1hCVU5HY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSWFraEZiMTk1YTJWd1oxaGlTWEJFZDNWTVlrbE9kVzFQV0Robjo3OGZjNmQ3Mw",
+      "skills": [
+        "microsoft office",
+        "word",
+        "excel",
+        "outlook"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "Z19HRjFNcEI2aXJQM0NZckFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbmxsYXpkU05tZGtZV1JEVEU5U2JrcHdhVzFQYkRaVlZFSjBkblkwV1V4bVdtMVpYekp5ZW1SVWR6TmhNelV4VUcxNlRHeFdSelp1UmtwcFNISlRkRzFJYUZsMU9FWnNaa3RFUkVkU1QyOHdZVGxvVURsdVEwSjBVMlZsV1ZSc1pqUTBTbFptUzBSa1dUUjNUaTB5UlRKd04yWjBTMHhmYlZJMk5sZFJTMTh6WlVkWE1XY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkRmJEbG5jM0ozTUZaVmJWQjBkVFI0Y1RoeldqTkpXR05CVFRoQjo2ZjljNjAwZg",
+      "skills": [
+        "qlik sense",
+        "snowflake",
+        "dbt cloud",
+        "qlik cloud",
+        "saas",
+        "azure devops"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "alNHNUxKRGtGVkdJM3dwU0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbU5hVVdRelkwRmllR3R2TW00NFUyUklYMjFqTlhWYVRucHNXWGhZV0V4NGJWUXpXR0ZSVWtocUxWRk5SaTFMU3paRWExTlRXa1o0UjFOblZFcDFTbkkwTkZkS1RreGZTSEI0V21KRU5sZHJTVjlYYW1sM01XdHdhMFJVUzAxUlUybGtNR3BWWVdkdVJYTnZOVEF6YmpVd1VsTnhPWE5JT1U0MGNVSlllV0psZDJSTWFXVVNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkRk5GOWxhVzkyUmsxb1pIRjJNRXBZYkhWdlVXa3RabFJhTlRaMzoxODA5Y2ZlYQ",
+      "skills": [
+        "mulesoft",
+        "rest",
+        "soap",
+        "xsl",
+        "xslt",
+        "saml",
+        "oauth",
+        "devops",
+        "ci/cd"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "eHo0dlh3d0puRkZkNkF3bUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVXRKTTJKVU1qZE5NMUV4VldsMmVrRnFiR1JOV1d4UFdqZzJWaTAyU2tsRGVYRlNiR3MwYjJOWlVrcHZVSGszUVd0bE5FVTVZbmcyWVhaSWNsSTBUME5EVHpkdVExOVRXWEl4UjFsak1XaEZUSFJ0TkdSd1MxaDJPR2RPVDJSVU5FNXVVbmRLTWtsMlVVUjBjSGxDZVhOVlJuSkZSelZOWVZOMlMwNU9WVmRNVW1ZM05sb1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSE5qSlNOWE5TVkY5WE1rZG1iamt3WDFoU01HeEhTbWhXY0dKbjo5ODQzNjg4ZA",
+      "skills": [
+        "gsi",
+        "microsoft office suite",
+        "sap",
+        "data management",
+        "data analysis"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "N0lLQnlYZzRoSWhtMUpXS0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZazFYZVRoSk1rWjBSbTlqUVMxWGFGRmtNRTF1VGs1RGFWZG1NR0ZaT0V0bldXTnJiV28zYURnd1lreFFkMko2TldOdFJtUndiVVZ4ZURkelJVUnFUM2Q0UWtwUlNrcHpVMnhzTlRkM0xXZFpUMjF5VFcxRFZuaHJiV3RXWkhOQlgweEtPQzE0VTJ4NVpHVk9TRlk0U2xSZk5XVnhPVzlrUWxRNGRuQXlYemw2ZGxkRFgyb1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkRmFsTm1jMlZVUVZCWldtWmtla2hOWTBZME5ubHBTWE5mVWpSMzpiYWVhMzMxZg",
+      "skills": [
+        "data analysis",
+        "business analyst",
+        "analytical"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "QjQ1eW1PNDd5dWNCb2tjaUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVlZ1V0RWM1kwbDBibE5VYjA1NVVVWlFlalpCTTFaTmVtSlZiRXhFYmxObGFFVjBNMUJVZWs1WVJEQnFVVWRrVFVwUE1GbDZNbFp3VmkxbE5UTnZXRE5KUlRaeVNtMVZkMnB1VFVGcWFYQTRTRlZrUzA1MlJFeFVlRzFVZEVneFVFcHNhMGR0YWxscFJIVmlZalJUVWt0VmJFOXlRbnBWVDJ0Q1dubGtkMmhYV2kxWllXUVNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkR1IyaHVRVWRaYVVGTVZsbDFWV3hDYzJsZlpHVk9jV1J3VW1wbjo0NjhkOWI3NA",
+      "skills": [
+        "e-discovery",
+        "ediscovery",
+        "digital forensic tools",
+        "data processing",
+        "electronic discovery reference model (edrm)",
+        "relativity",
+        "nuix",
+        "everlaw",
+        "viewpoint",
+        "encase",
+        "cellebrite",
+        "ftk",
+        "ftp",
+        "tiff/pdf/native productions",
+        "metadata validation",
+        "bates numbering",
+        "dat",
+        "opt",
+        "lfp",
+        "dii",
+        "ringtail",
+        "csv",
+        "readysuite",
+        "safecopy",
+        "treesize",
+        "trident",
+        "aid4 email",
+        "ms access"
+      ]
+    }
+  ],
+  "top_employers": [
+    {
+      "employer": "Eurofins GSC IT DC",
+      "posting_count": 3
+    },
+    {
+      "employer": "Alstom",
+      "posting_count": 2
+    },
+    {
+      "employer": "Euromonitor",
+      "posting_count": 2
+    },
+    {
+      "employer": "Labcorp",
+      "posting_count": 2
+    },
+    {
+      "employer": "Rockwell Automation",
+      "posting_count": 2
+    },
+    {
+      "employer": "Smiths Detection",
+      "posting_count": 2
+    },
+    {
+      "employer": "Target",
+      "posting_count": 2
+    },
+    {
+      "employer": "7-Eleven Global Solution Center – India",
+      "posting_count": 1
+    },
+    {
+      "employer": "99Interview",
+      "posting_count": 1
+    },
+    {
+      "employer": "AIRBUS INDIA PRIVATE LIMITED",
+      "posting_count": 1
+    }
+  ],
+  "recency": {
+    "stale_days": 21,
+    "dated_count": 58,
+    "last_24h": 3,
+    "last_7d": 25,
+    "within_stale_days": 47,
+    "older_than_stale_days": 11,
+    "unknown_date": 0,
+    "older_than_stale_share": 0.1897
+  },
+  "salary": {
+    "sample_size": 4,
+    "disclosure_share_pct": 6.9,
+    "currency": "INR",
+    "period": "annual",
+    "median": 1275000.0,
+    "p25": 975000.0,
+    "p75": 1487500.0,
+    "methodology": "Calculated from verified, positive, non-predicted annual postings in one currency using each posting's midpoint ((salary_min + salary_max) / 2, or the single provided bound when only min or max is present).",
+    "excluded_predicted": 0,
+    "excluded_non_positive": 0,
+    "excluded_missing_currency": 0,
+    "excluded_other_currency": 0,
+    "excluded_non_annual": 0
+  },
+  "recommendations": {
+    "recommended_title": "Data Analyst",
+    "title_rule": "Most common normalized title among relevant postings (tie-broken by target role, then alphabetically).",
+    "salary_band": null,
+    "salary_band_note": "No salary band recommended: only 4 verified annual salary posting(s) (< 5 minimum).",
+    "salary_confidence": "Low",
+    "top_skills": [
+      "sql",
+      "power bi",
+      "python",
+      "excel",
+      "data analysis"
+    ]
+  },
+  "insights": [
+    {
+      "text": "There are 58 relevant Data Analyst openings in Bangalore.",
+      "what_this_means": "Scope sourcing effort to 58 verified title matches rather than 197 raw search hits when planning outreach with the client.",
+      "metric_key": "demand.relevant_count",
+      "n": 58,
+      "confidence": "High",
+      "posting_ids": [
+        "adzuna:5983734064",
+        "adzuna:5969568911",
+        "adzuna:5989783492",
+        "adzuna:5987239980",
+        "adzuna:5972370915",
+        "adzuna:5982300432",
+        "adzuna:5964774530",
+        "adzuna:6000805227",
+        "adzuna:6002220974",
+        "adzuna:6001461608",
+        "adzuna:5972408749",
+        "adzuna:5979238099",
+        "adzuna:5995666089",
+        "adzuna:6000804540",
+        "adzuna:5996767200",
+        "adzuna:5987233012",
+        "adzuna:5988869393",
+        "adzuna:5996252513",
+        "adzuna:5997996462",
+        "adzuna:5991319463",
+        "adzuna:5986177203",
+        "adzuna:5970531286",
+        "adzuna:5994548741",
+        "adzuna:5973111570",
+        "adzuna:5990723811",
+        "adzuna:5987462482",
+        "adzuna:5964494066",
+        "adzuna:5983333533",
+        "adzuna:6000814523",
+        "adzuna:6000805333",
+        "adzuna:5975254354",
+        "adzuna:5964782207",
+        "adzuna:5988869388",
+        "adzuna:5993508417",
+        "adzuna:6001429083",
+        "adzuna:5967974292",
+        "adzuna:5986479610",
+        "adzuna:5993356835",
+        "adzuna:5996255177",
+        "adzuna:5965395340",
+        "jsearch:bkJXRnFpTXN5SlBreXhVeUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVE01WmpGcWRsUnZjRlZyTms1RlRVZDRWblZvYlZkV1ZXNDBVSEo0UjJWclRUWldZMlV4YVVVeFdpMWxjbXBpYTBORlRGbHRiM0JXUlU1M1NGbGxVSGhHYjI1UWNYcEhiVE10YjJGT1RXWTRUSFJpV2pobmRWZzNhRkUyTFRKWVV6UnROMk5NVjIweVoydzFkbEJXU3pGTFgwcG9kSFJPZUZWNk1rRjNRM0UxVTFjMVNWUVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSWRuVlpiRzlYYkU1TlZWUkZTamcyT0ZBMFkxTlpWRUZQTTFOMzozNTQwYmJiNQ",
+        "jsearch:dEQ1eF8xUlJOazFFck9ocEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVVpwV0VvMldYRllUVkp5VVRSYVIwUXlRVFY2ZWs1S1RUVTFNRGxHYW1kMFQydFNaSFpHWkhGSlpscEdVakkyZGxSMGVuaEZZV0pHYWxsSGVHbGlibXBuVlhkc2RHOTZWalY0YjJKQ2NFdGpYM3ByVlZOemJWbFlWMjFxY0cxMVNWbFNWMGt5UWpOUVJHSk9abDlhVFhSd2VuSk9VekIxTkhZemFWVlJOVGh5TUhZMGJGb1NGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSGJqQkJlVVZzUVVaelNYWjBRVzh4ZFRSUmRGOTBPWGhTVURGUjpiZjllM2QzZA",
+        "jsearch:Q2hUS0tBNjhBc0RDRDU4WkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVE5OYWxWVGQxbHhkVWhEYVhnemQyRklWV2wzZVRFMmIyNU1hVE5mVUZsb1VVUkJabVpFVG5vNGJUbG9hRFJuUkRacU1rSk1UV28yT0RkNVNEVllTa00xWVd3ek1sRXljMnB4ZDFWR2VVZEpNRnB0ZURScGFFeGtha1JLU0RSVlRreFBRV2wxWTJGS1VtOU5YMjVpYmxaTVIyVTNhSGwyUkRrM2NUWjFkek5DTURFMmFXUVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkR1RYSmhNVWxCV0dONk5EUXpjMVpwZFZaWmMwTkZPSGc1Y0c5QjpjM2I4ODhlOQ",
+        "jsearch:SmlydzQ1Tm1nZHJnb3hzSUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZak5LYW5aQlpYTjVkWFowWVdFd1l6WkRPWHA2TkVwTmNWOVFNakJEYzNKNVVEbEpORlpoV0ZZd1UzVnBkMlpXTkVJeFEzSnRZVEJIYlVsd2JHOU9OM0YwV0hscVRrTlZSVzlpZEU1NVR6YzRUMEpKZVRkUGFYUjVWMFpVTkcxTWVHbExiMU00V1ZGcGMwbFVkR3Q1TlhoTGFWWTJaVkppUVRob2EyaG5OVUptT1hoNk1UWVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVRXdFlTRVJtY2t0NU1raFBPVU5HUzBsb1pHbElkazVxZFdkbjo1MDVmOTUyOQ",
+        "jsearch:QVFPV09heEdCRXNCSFU1MEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbEkzYTNCNFMzaHdVazVyYzJob1ltTm1ZV2RqYjNGdVRVTmpiMkpGYjAxQlJGTTJVRlV4U0dReFFsSlBNM1pmTlRjM2NYaGpOelJmVkdWMVYxTkViRUpCUjBSaFdGTkpZMXA2VFdoT04wcDNaWHBzVjNOc2JISlFSbk4wYTNZeE1ubGhVRWM1TTBwQlEzVmFVbXRNYjFKNWMzaDZhbkpGUnpsdVYyODBOR2xhUW0xNVFVVVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkRmRFWlNjSGR4VWxWU1NHWXdZbWx4TTBSb1RrSnJjakpzVm5KUjpmYWZiY2JlOA",
+        "jsearch:WDRuUjVqdGRSQnJxbXlkTkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZWEJUVFhOalQxQmlZbXhKYUZac09XWk1TbkJLVDNOcWIyNXZTbU5CVjA1UVkwRnplakZXVDB4VU9YaHJkMHhDZW5ob2FteHRaRzF5Y1hvMlkzRm9UR0ptY1hjNVpuUXhVVUUyTkRocFEwWldTemt0ZUVWRlMxUmZVVUo2T1d4S2FUWkJSRm80UVRCVVRtZFBiSHBPY1haalJIaGxaMTl0ZWpFd09GUnJla3R3V1VoSWVDMFNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkR1VFTndOMVZ0TW01cllVb3RlR1JJVjJaV1FtWm5MVFoxUTNGQjplMDU3Zjc4Zg",
+        "jsearch:RGNNSV9pTjM2dXF0RXd0SUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbWwwYmxKM1NEbHlUMnBJYmxWVFpEWmxaM1JOVW5KdFVXTjZkSEZRVW14T1dVbG1aV2hJT0VSVFZtc3dla3R4WnkxNmMya3hTbTFaUkhWWVlYQlFSMUkyTkROaFZ6VklOV2RFUjFoSGNVSkRUVlZyVTBsUU9IbzNlVTlGZDBOdFpHUXlla1ppUTNWTk1qQm5kVmxVVWtoVldFbFZWbGxUUTJWdGFsZEZSRzlETW1sWFN6VVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVlYSTFaRE5pYTJOdFMwMUNhVkUwTm5kWmNFbE1abDk1YnpkUjoyMDI3ZDA4YQ",
+        "jsearch:NHpwOU9rT2VxRE9MTkxPSEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbFF0TFRWdVQxbHVTMmgyUW5ONldESTNXbFEyUldsbGFHdFZaREZxVldobmJFc3pNSEZXTjFOd1puUk9WVm93TVdkZlNFSjBVemR0VWkxT1RHOTBXR2hTWVVSQlEwOXdhMmxSWkdoTE5XWmpjSGRtU1doaE5UQXRjSEpSU0c5bVVVbHZaVGRwUWtaSWExZDJRMHBxVW1rMk5GRXRaRXN4V0dkYVRVbEJkVGg0U21WbVVGOFNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVRtUXpNWFoxWDFoM2JUbFBUbG95VTJGM2RHWmxhV2RCVGtoUjpmYTIyNmFkZg",
+        "jsearch:MFZ4bU51QjRHdVViemlFT0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXa0Z4VkZkb1ZWcDJaWFJGVkZGM1dEWXRSbE5MVlhsTVVsQnRaVXB2WmpjMlpHMXpYMGxXTkUxNE5FMHpkVW80UVdFelVURXpSVEZwUVU1b1ZYZEpaR2RCTVc5cFVuRnRPV2xRTUc4MVZFdFBlVGhVVTBWcVpWZFRXV1Z6V0ZWWmRXZGxWVmhHTlZSWE9EUmtRMk5vZUhKdFMxOVFVRXd5ZVhjNGMyNUpXVEF4YlZKMU4wSVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkRlFWVkVZbUZMYUhCcE9URkpTVmhmY1hwa1RVdHlRV3hWTlUxMzo0ZTRmM2U3Yg",
+        "jsearch:VjFoNjVOMEQzRnBQOWFDdEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVUZrTTJrMlQwODNjbEJtYUZoTWVsSm9WVXhpZG5KV1ZVeHBhRGRxWDJSS1NGUkdVa3BLYjBkc1YySjJaR3R6WkhWb1NYVkVjV3hETW1RMU5rUmFWSFJZWnpScmNWUnVNV2RTWDNsWGJHMWtXbXg2UTFsbmVESjZaVWhGYTFwME9YWlJRa1JCVFVoRWRqQmZSemx2TWpSQ05VVmpla2syTkVneFkxSmtiVlZhYW14c1IyY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkR1MyeE1XVEptVERrd1RrVjJRVXh6Um5aNGEwcHRSUzFhYjNoQjozZmE3MjZlNA",
+        "jsearch:bzFxMmhJN2tSdzNMZ3BJRkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZV0ZqZDJkYVNtNTJZbGREVlc5dlpUTjFlVUp3YlUxNFYyMUxla3h2V1RCclNrNXRhVmczV1VNdGQzWjJYM0JXZUc5V1pIaGFXVEIxUjJoM1oxODVRMWg0TlhsMmNXb3hSVVpmWjNwQk9VTjZRMXBYTkhoR1VqbHlVR0YwUlRGSGRVRjNiREJHUW5WUFpXOXllSFZtVGtWVWJVUnRVV3M0UlY5VGJGbHdXSEV3TFZrd1IyOFNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSWJYRXpPRTB5T0VNdGIxTk1OVVJNYWpWdFlsZGtjVVZMYkZSQjo1OWFmMTg4Mw",
+        "jsearch:T2tkMFh3NnhKVkpJREJqeEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXV1U0TFZWTFRuTXpkazlCTTBSTmQyNHRjMUEyUlc1NWJFeDNUMHhyVW5obGFucGFjVXgzUVZRd09VVnNjMjg1TjJ0U1ZVTm5RVEJ6WDJkak9WVklUbGxWV0hCdVNFeG1WRkkwYmpWbVlrZHFka2w2UVRoT2J6Qm5MVEkwYmpkWGIyNWpiRTgyTW5oVFdXRjVNRGh4ZG5ScU9XRm9VSEJ4WkhGclYxWTVNRXQ1UlhoSVNYSVNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSU5UYzFWMHg2WldaUk1XWlpkRmxYZDJOV2QyeGpOMms0YTJaQjo2OWVmZTYxZA",
+        "jsearch:ZXUzSXE0a1cxX0FuZWcxZUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbko1WTJreFJsbE9NMmhhZFhabE0yNVJXQzF0WVdkUVZUbDZWRzFWT0RoTE9IUnJOV2RPYm1scVVGWjRXbTlWU0VkUmVtRjNOREp6VVZaSFpHWlhlVlJLUmswd2IybDRjSEpVV0daYVVHNTNUR2Q2Y0hCTk1FMDNNakJ5V0ZZNU1XeDFWSEJmVDFKQ1JHNU9WVVo1YkdKdFQxcHBjM1ZtU1hWU1pUWnFlRmhUV1hCVU5HY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSWFraEZiMTk1YTJWd1oxaGlTWEJFZDNWTVlrbE9kVzFQV0Robjo3OGZjNmQ3Mw",
+        "jsearch:Z19HRjFNcEI2aXJQM0NZckFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbmxsYXpkU05tZGtZV1JEVEU5U2JrcHdhVzFQYkRaVlZFSjBkblkwV1V4bVdtMVpYekp5ZW1SVWR6TmhNelV4VUcxNlRHeFdSelp1UmtwcFNISlRkRzFJYUZsMU9FWnNaa3RFUkVkU1QyOHdZVGxvVURsdVEwSjBVMlZsV1ZSc1pqUTBTbFptUzBSa1dUUjNUaTB5UlRKd04yWjBTMHhmYlZJMk5sZFJTMTh6WlVkWE1XY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkRmJEbG5jM0ozTUZaVmJWQjBkVFI0Y1RoeldqTkpXR05CVFRoQjo2ZjljNjAwZg",
+        "jsearch:alNHNUxKRGtGVkdJM3dwU0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbU5hVVdRelkwRmllR3R2TW00NFUyUklYMjFqTlhWYVRucHNXWGhZV0V4NGJWUXpXR0ZSVWtocUxWRk5SaTFMU3paRWExTlRXa1o0UjFOblZFcDFTbkkwTkZkS1RreGZTSEI0V21KRU5sZHJTVjlYYW1sM01XdHdhMFJVUzAxUlUybGtNR3BWWVdkdVJYTnZOVEF6YmpVd1VsTnhPWE5JT1U0MGNVSlllV0psZDJSTWFXVVNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkRk5GOWxhVzkyUmsxb1pIRjJNRXBZYkhWdlVXa3RabFJhTlRaMzoxODA5Y2ZlYQ",
+        "jsearch:eHo0dlh3d0puRkZkNkF3bUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVXRKTTJKVU1qZE5NMUV4VldsMmVrRnFiR1JOV1d4UFdqZzJWaTAyU2tsRGVYRlNiR3MwYjJOWlVrcHZVSGszUVd0bE5FVTVZbmcyWVhaSWNsSTBUME5EVHpkdVExOVRXWEl4UjFsak1XaEZUSFJ0TkdSd1MxaDJPR2RPVDJSVU5FNXVVbmRLTWtsMlVVUjBjSGxDZVhOVlJuSkZSelZOWVZOMlMwNU9WVmRNVW1ZM05sb1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSE5qSlNOWE5TVkY5WE1rZG1iamt3WDFoU01HeEhTbWhXY0dKbjo5ODQzNjg4ZA",
+        "jsearch:N0lLQnlYZzRoSWhtMUpXS0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZazFYZVRoSk1rWjBSbTlqUVMxWGFGRmtNRTF1VGs1RGFWZG1NR0ZaT0V0bldXTnJiV28zYURnd1lreFFkMko2TldOdFJtUndiVVZ4ZURkelJVUnFUM2Q0UWtwUlNrcHpVMnhzTlRkM0xXZFpUMjF5VFcxRFZuaHJiV3RXWkhOQlgweEtPQzE0VTJ4NVpHVk9TRlk0U2xSZk5XVnhPVzlrUWxRNGRuQXlYemw2ZGxkRFgyb1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkRmFsTm1jMlZVUVZCWldtWmtla2hOWTBZME5ubHBTWE5mVWpSMzpiYWVhMzMxZg",
+        "jsearch:QjQ1eW1PNDd5dWNCb2tjaUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVlZ1V0RWM1kwbDBibE5VYjA1NVVVWlFlalpCTTFaTmVtSlZiRXhFYmxObGFFVjBNMUJVZWs1WVJEQnFVVWRrVFVwUE1GbDZNbFp3VmkxbE5UTnZXRE5KUlRaeVNtMVZkMnB1VFVGcWFYQTRTRlZrUzA1MlJFeFVlRzFVZEVneFVFcHNhMGR0YWxscFJIVmlZalJUVWt0VmJFOXlRbnBWVDJ0Q1dubGtkMmhYV2kxWllXUVNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkR1IyaHVRVWRaYVVGTVZsbDFWV3hDYzJsZlpHVk9jV1J3VW1wbjo0NjhkOWI3NA"
+      ]
+    },
+    {
+      "text": "Eurofins GSC IT DC leads hiring with 3 postings.",
+      "what_this_means": "Review Eurofins GSC IT DC's 3 posting(s) with the client as a local role benchmark across 50 hiring employer(s).",
+      "metric_key": "employers.top_1",
+      "n": 58,
+      "confidence": "High",
+      "posting_ids": [
+        "adzuna:5969568911",
+        "adzuna:5988869393",
+        "adzuna:5988869388"
+      ]
+    },
+    {
+      "text": "SQL appears in 61.1% of postings (11 of 18).",
+      "what_this_means": "Confirm with the client which of sql (11/18 full descriptions) are hard screening cutoffs versus trainable before reviewing profiles.",
+      "metric_key": "skills.top_1",
+      "n": 18,
+      "confidence": "Medium",
+      "posting_ids": [
+        "jsearch:dEQ1eF8xUlJOazFFck9ocEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVVpwV0VvMldYRllUVkp5VVRSYVIwUXlRVFY2ZWs1S1RUVTFNRGxHYW1kMFQydFNaSFpHWkhGSlpscEdVakkyZGxSMGVuaEZZV0pHYWxsSGVHbGlibXBuVlhkc2RHOTZWalY0YjJKQ2NFdGpYM3ByVlZOemJWbFlWMjFxY0cxMVNWbFNWMGt5UWpOUVJHSk9abDlhVFhSd2VuSk9VekIxTkhZemFWVlJOVGh5TUhZMGJGb1NGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSGJqQkJlVVZzUVVaelNYWjBRVzh4ZFRSUmRGOTBPWGhTVURGUjpiZjllM2QzZA",
+        "jsearch:Q2hUS0tBNjhBc0RDRDU4WkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVE5OYWxWVGQxbHhkVWhEYVhnemQyRklWV2wzZVRFMmIyNU1hVE5mVUZsb1VVUkJabVpFVG5vNGJUbG9hRFJuUkRacU1rSk1UV28yT0RkNVNEVllTa00xWVd3ek1sRXljMnB4ZDFWR2VVZEpNRnB0ZURScGFFeGtha1JLU0RSVlRreFBRV2wxWTJGS1VtOU5YMjVpYmxaTVIyVTNhSGwyUkRrM2NUWjFkek5DTURFMmFXUVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkR1RYSmhNVWxCV0dONk5EUXpjMVpwZFZaWmMwTkZPSGc1Y0c5QjpjM2I4ODhlOQ",
+        "jsearch:SmlydzQ1Tm1nZHJnb3hzSUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZak5LYW5aQlpYTjVkWFowWVdFd1l6WkRPWHA2TkVwTmNWOVFNakJEYzNKNVVEbEpORlpoV0ZZd1UzVnBkMlpXTkVJeFEzSnRZVEJIYlVsd2JHOU9OM0YwV0hscVRrTlZSVzlpZEU1NVR6YzRUMEpKZVRkUGFYUjVWMFpVTkcxTWVHbExiMU00V1ZGcGMwbFVkR3Q1TlhoTGFWWTJaVkppUVRob2EyaG5OVUptT1hoNk1UWVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVRXdFlTRVJtY2t0NU1raFBPVU5HUzBsb1pHbElkazVxZFdkbjo1MDVmOTUyOQ",
+        "jsearch:QVFPV09heEdCRXNCSFU1MEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbEkzYTNCNFMzaHdVazVyYzJob1ltTm1ZV2RqYjNGdVRVTmpiMkpGYjAxQlJGTTJVRlV4U0dReFFsSlBNM1pmTlRjM2NYaGpOelJmVkdWMVYxTkViRUpCUjBSaFdGTkpZMXA2VFdoT04wcDNaWHBzVjNOc2JISlFSbk4wYTNZeE1ubGhVRWM1TTBwQlEzVmFVbXRNYjFKNWMzaDZhbkpGUnpsdVYyODBOR2xhUW0xNVFVVVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkRmRFWlNjSGR4VWxWU1NHWXdZbWx4TTBSb1RrSnJjakpzVm5KUjpmYWZiY2JlOA",
+        "jsearch:WDRuUjVqdGRSQnJxbXlkTkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZWEJUVFhOalQxQmlZbXhKYUZac09XWk1TbkJLVDNOcWIyNXZTbU5CVjA1UVkwRnplakZXVDB4VU9YaHJkMHhDZW5ob2FteHRaRzF5Y1hvMlkzRm9UR0ptY1hjNVpuUXhVVUUyTkRocFEwWldTemt0ZUVWRlMxUmZVVUo2T1d4S2FUWkJSRm80UVRCVVRtZFBiSHBPY1haalJIaGxaMTl0ZWpFd09GUnJla3R3V1VoSWVDMFNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkR1VFTndOMVZ0TW01cllVb3RlR1JJVjJaV1FtWm5MVFoxUTNGQjplMDU3Zjc4Zg",
+        "jsearch:RGNNSV9pTjM2dXF0RXd0SUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbWwwYmxKM1NEbHlUMnBJYmxWVFpEWmxaM1JOVW5KdFVXTjZkSEZRVW14T1dVbG1aV2hJT0VSVFZtc3dla3R4WnkxNmMya3hTbTFaUkhWWVlYQlFSMUkyTkROaFZ6VklOV2RFUjFoSGNVSkRUVlZyVTBsUU9IbzNlVTlGZDBOdFpHUXlla1ppUTNWTk1qQm5kVmxVVWtoVldFbFZWbGxUUTJWdGFsZEZSRzlETW1sWFN6VVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVlYSTFaRE5pYTJOdFMwMUNhVkUwTm5kWmNFbE1abDk1YnpkUjoyMDI3ZDA4YQ",
+        "jsearch:NHpwOU9rT2VxRE9MTkxPSEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbFF0TFRWdVQxbHVTMmgyUW5ONldESTNXbFEyUldsbGFHdFZaREZxVldobmJFc3pNSEZXTjFOd1puUk9WVm93TVdkZlNFSjBVemR0VWkxT1RHOTBXR2hTWVVSQlEwOXdhMmxSWkdoTE5XWmpjSGRtU1doaE5UQXRjSEpSU0c5bVVVbHZaVGRwUWtaSWExZDJRMHBxVW1rMk5GRXRaRXN4V0dkYVRVbEJkVGg0U21WbVVGOFNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkSVRtUXpNWFoxWDFoM2JUbFBUbG95VTJGM2RHWmxhV2RCVGtoUjpmYTIyNmFkZg",
+        "jsearch:MFZ4bU51QjRHdVViemlFT0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXa0Z4VkZkb1ZWcDJaWFJGVkZGM1dEWXRSbE5MVlhsTVVsQnRaVXB2WmpjMlpHMXpYMGxXTkUxNE5FMHpkVW80UVdFelVURXpSVEZwUVU1b1ZYZEpaR2RCTVc5cFVuRnRPV2xRTUc4MVZFdFBlVGhVVTBWcVpWZFRXV1Z6V0ZWWmRXZGxWVmhHTlZSWE9EUmtRMk5vZUhKdFMxOVFVRXd5ZVhjNGMyNUpXVEF4YlZKMU4wSVNGM2gxYTJWaFgybDRRWFZoU1hCMFVWQXpkbkZ1TmxGWkdpSkJTRTR3UlRkRlFWVkVZbUZMYUhCcE9URkpTVmhmY1hwa1RVdHlRV3hWTlUxMzo0ZTRmM2U3Yg",
+        "jsearch:VjFoNjVOMEQzRnBQOWFDdEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVUZrTTJrMlQwODNjbEJtYUZoTWVsSm9WVXhpZG5KV1ZVeHBhRGRxWDJSS1NGUkdVa3BLYjBkc1YySjJaR3R6WkhWb1NYVkVjV3hETW1RMU5rUmFWSFJZWnpScmNWUnVNV2RTWDNsWGJHMWtXbXg2UTFsbmVESjZaVWhGYTFwME9YWlJRa1JCVFVoRWRqQmZSemx2TWpSQ05VVmpla2syTkVneFkxSmtiVlZhYW14c1IyY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkR1MyeE1XVEptVERrd1RrVjJRVXh6Um5aNGEwcHRSUzFhYjNoQjozZmE3MjZlNA",
+        "jsearch:bzFxMmhJN2tSdzNMZ3BJRkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZV0ZqZDJkYVNtNTJZbGREVlc5dlpUTjFlVUp3YlUxNFYyMUxla3h2V1RCclNrNXRhVmczV1VNdGQzWjJYM0JXZUc5V1pIaGFXVEIxUjJoM1oxODVRMWg0TlhsMmNXb3hSVVpmWjNwQk9VTjZRMXBYTkhoR1VqbHlVR0YwUlRGSGRVRjNiREJHUW5WUFpXOXllSFZtVGtWVWJVUnRVV3M0UlY5VGJGbHdXSEV3TFZrd1IyOFNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSWJYRXpPRTB5T0VNdGIxTk1OVVJNYWpWdFlsZGtjVVZMYkZSQjo1OWFmMTg4Mw",
+        "jsearch:T2tkMFh3NnhKVkpJREJqeEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXV1U0TFZWTFRuTXpkazlCTTBSTmQyNHRjMUEyUlc1NWJFeDNUMHhyVW5obGFucGFjVXgzUVZRd09VVnNjMjg1TjJ0U1ZVTm5RVEJ6WDJkak9WVklUbGxWV0hCdVNFeG1WRkkwYmpWbVlrZHFka2w2UVRoT2J6Qm5MVEkwYmpkWGIyNWpiRTgyTW5oVFdXRjVNRGh4ZG5ScU9XRm9VSEJ4WkhGclYxWTVNRXQ1UlhoSVNYSVNGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkSU5UYzFWMHg2WldaUk1XWlpkRmxYZDJOV2QyeGpOMms0YTJaQjo2OWVmZTYxZA"
+      ]
+    },
+    {
+      "text": "11 postings are older than 21 days.",
+      "what_this_means": "Keep client shortlist feedback fast, as 47/58 dated postings appeared within 21 days.",
+      "metric_key": "recency.older_than_stale_days",
+      "n": 58,
+      "confidence": "High",
+      "posting_ids": [
+        "adzuna:5969568911",
+        "adzuna:5972370915",
+        "adzuna:5964774530",
+        "adzuna:5972408749",
+        "adzuna:5970531286",
+        "adzuna:5973111570",
+        "adzuna:5964494066",
+        "adzuna:5964782207",
+        "adzuna:5967974292",
+        "adzuna:5965395340",
+        "jsearch:Z19HRjFNcEI2aXJQM0NZckFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbmxsYXpkU05tZGtZV1JEVEU5U2JrcHdhVzFQYkRaVlZFSjBkblkwV1V4bVdtMVpYekp5ZW1SVWR6TmhNelV4VUcxNlRHeFdSelp1UmtwcFNISlRkRzFJYUZsMU9FWnNaa3RFUkVkU1QyOHdZVGxvVURsdVEwSjBVMlZsV1ZSc1pqUTBTbFptUzBSa1dUUjNUaTB5UlRKd04yWjBTMHhmYlZJMk5sZFJTMTh6WlVkWE1XY1NGM2xQYTJWaE5GOVJURmt5TUdoMlkxQTNORGRNYVZGUkdpSkJTRTR3UlRkRmJEbG5jM0ozTUZaVmJWQjBkVFI0Y1RoeldqTkpXR05CVFRoQjo2ZjljNjAwZg"
+      ]
+    },
+    {
+      "text": "Pay data is too thin (4 postings, 6.9% disclosed).",
+      "what_this_means": "Confirm the budget directly with the client before quoting a band (only 4/58 posting(s) disclosed verified annual pay).",
+      "metric_key": "salary.median",
+      "n": 4,
+      "confidence": "Low",
+      "posting_ids": [
+        "adzuna:5987233012",
+        "adzuna:5997996462",
+        "adzuna:5964494066",
+        "adzuna:5967974292"
+      ]
+    }
+  ],
+  "rejected_insight_keys": [],
+  "run_notes": {
+    "qa_history": [],
+    "postings_collected": 70,
+    "postings_deduped": 69,
+    "postings_analysed": 58,
+    "full_descriptions_analysed": 18,
+    "snippet_only_excluded": 40,
+    "missing_skill_postings": 0,
+    "missing_skill_posting_ids": [],
+    "failed_skill_batches": 0,
+    "truncated_descriptions": 5,
+    "assumptions": [
+      "Country inferred as India (IN) from Bangalore",
+      "search: added missing planned source call to match SearchPlan.",
+      "Inferred salary_period='annual' from Adzuna API convention for postings with numeric salaries.",
+      "Inferred currency='INR' from country='in' for postings without explicit currency.",
+      "Excluded 40 snippet-only/short posting(s) from skill extraction; used 18 full description(s) as denominator.",
+      "Truncated 5 job description(s) to 6000 chars for LLM skill extraction.",
+      "LLM fallback at brief: used openai/gpt-oss-120b (GoogleAPIError)."
+    ],
+    "models_used": [
+      "gemini-3.5-flash-lite",
+      "openai/gpt-oss-120b"
+    ],
+    "errors": []
+  },
+  "generated_at": "2026-12-13T19:14:57.865474+00:00"
+}

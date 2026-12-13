@@ -5,7 +5,7 @@ from typing import Any
 
 from scout.config import SUPPORTED_COUNTRIES, ScoutConfig
 from scout.schemas import AssessmentOutput, ClarificationTurn, HiringRequest
-from scout.services.llm import ScoutLLM
+from scout.services.llm import ScoutLLM, read_llm_call_metadata
 from scout.state import GraphState
 
 _UNUSABLE_VALUES: frozenset[str] = frozenset(
@@ -139,12 +139,8 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
         try:
             structured_llm = llm.with_structured_output(AssessmentOutput)
             assessment: AssessmentOutput = structured_llm.invoke(prompt)
-            used_model = (
-                getattr(llm, "last_model_used", None)
-                or getattr(llm, "model_name", None)
-                or ""
-            )
-            model_updates = [str(used_model)] if used_model else []
+            used_model, fallback_note = read_llm_call_metadata(llm, "assess")
+            model_updates = [used_model] if used_model else []
         except Exception as exc:
             msg = "Unable to assess your hiring request due to an LLM failure. Please try again."
             return {
@@ -159,6 +155,8 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
         country = _clean_country(assessment.country)
         location_scope = assessment.location_scope
         assumptions = list(assessment.assumptions)
+        if fallback_note:
+            assumptions.append(fallback_note)
 
         candidate_questions: list[str] = []
         if role is None and "role" not in asked_topics:

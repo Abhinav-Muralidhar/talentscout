@@ -7,7 +7,7 @@ import statistics
 from typing import Any, Literal
 
 from scout.config import ScoutConfig
-from scout.domain.skills import aggregate_skills
+from scout.domain.skills import aggregate_skills, build_excluded_role_terms
 from scout.schemas import (
     EmployerStat,
     JobPosting,
@@ -300,6 +300,12 @@ def compute_salary_stats(
     return stats, selected_ids
 
 
+def _outlook_confidence(relevant_count: int) -> Literal["Medium", "Low"]:
+    """Cap outlook confidence at Medium because the heuristic is untested."""
+    raw = confidence_for_n(relevant_count)
+    return "Medium" if raw == "High" else raw
+
+
 def determine_outlook(
     *,
     relevant_count: int,
@@ -347,7 +353,7 @@ def determine_outlook(
         )
         return (
             "Hard to fill",
-            confidence_for_n(relevant_count),
+            _outlook_confidence(relevant_count),
             False,
             "Hard to fill",
             reason,
@@ -371,7 +377,7 @@ def determine_outlook(
         reason = f"{skip_prefix}Competitive rule fired: {' and '.join(triggers)}."
         return (
             "Competitive",
-            confidence_for_n(relevant_count),
+            _outlook_confidence(relevant_count),
             False,
             "Competitive",
             reason,
@@ -389,7 +395,7 @@ def determine_outlook(
 
     return (
         "Favourable",
-        confidence_for_n(relevant_count),
+        _outlook_confidence(relevant_count),
         False,
         "Favourable",
         reason,
@@ -403,6 +409,7 @@ def compute_market_analysis(
     total_matches: int | None,
     preferred_currency: str | None,
     fallback_role: str | None = None,
+    excluded_role_phrases: Sequence[str] = (),
     config: ScoutConfig,
     date_window_broadened: bool = False,
     using_saved_data: bool = False,
@@ -426,12 +433,17 @@ def compute_market_analysis(
         preferred_currency=preferred_currency,
     )
 
+    excluded_terms = build_excluded_role_terms(
+        role=fallback_role,
+        title_variants=excluded_role_phrases,
+    )
     full_descriptions_analysed = sum(
         batch.full_descriptions_analysed for batch in skill_batches
     )
     all_skills, skill_posting_ids = aggregate_skills(
         skill_batches,
         full_descriptions_analysed=full_descriptions_analysed,
+        excluded_terms=excluded_terms,
     )
     top_skills = [s for s in all_skills if s.posting_count >= 2][:10]
 
@@ -547,20 +559,37 @@ def compute_market_analysis(
                 ],
             }
     if salary.sample_size > 0 and salary.median is not None:
-        metric_registry["salary.median"] = {
-            "value": f"{salary.currency} {salary.median:,.0f}",
-            "n": salary.sample_size,
-            "confidence": salary_confidence,
-            "posting_ids": salary_ids,
-            "allowed_numbers": [
-                float(salary.median),
-                float(salary.p25 or 0.0),
-                float(salary.p75 or 0.0),
-                float(salary.sample_size),
-                float(salary.disclosure_share_pct),
-                float(relevant_count),
-            ],
-        }
+        if salary.sample_size < 5:
+            metric_registry["salary.median"] = {
+                "value": (
+                    f"Thin pay data ({salary.sample_size}/{relevant_count}, "
+                    f"{salary.disclosure_share_pct}% disclosure; < 5 minimum)"
+                ),
+                "n": salary.sample_size,
+                "confidence": salary_confidence,
+                "posting_ids": salary_ids,
+                "allowed_numbers": [
+                    float(salary.sample_size),
+                    float(relevant_count),
+                    float(salary.disclosure_share_pct),
+                    5.0,
+                ],
+            }
+        else:
+            metric_registry["salary.median"] = {
+                "value": f"{salary.currency} {salary.median:,.0f}",
+                "n": salary.sample_size,
+                "confidence": salary_confidence,
+                "posting_ids": salary_ids,
+                "allowed_numbers": [
+                    float(salary.median),
+                    float(salary.p25 or 0.0),
+                    float(salary.p75 or 0.0),
+                    float(salary.sample_size),
+                    float(salary.disclosure_share_pct),
+                    float(relevant_count),
+                ],
+            }
 
     return {
         "total_matches": total_matches,
