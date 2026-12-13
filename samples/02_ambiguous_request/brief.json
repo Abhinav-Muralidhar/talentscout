@@ -1,0 +1,703 @@
+{
+  "request": {
+    "role": "Software engineer",
+    "country": "us",
+    "location": "Austin",
+    "location_scope": "city",
+    "seniority": null,
+    "work_mode": null,
+    "currency": null
+  },
+  "total_matches": 1243,
+  "relevant_count": 69,
+  "sources_breakdown": {
+    "adzuna": 50,
+    "jsearch": 19
+  },
+  "demand_confidence": "High",
+  "skills_confidence": "Medium",
+  "salary_confidence": "Low",
+  "outlook_rating": "Competitive",
+  "outlook_confidence": "Medium",
+  "outlook_is_default": false,
+  "outlook_label": "Competitive",
+  "outlook_proxy_disclaimer": "Demand-only proxy with no talent supply data.",
+  "outlook_reason": "Competitive rule fired: total_matches=1243 (>= 300) and distinct_employers=35 (>= 15).",
+  "executive_summary": "Scout analysed 69 relevant Software engineer posting(s) in Austin against 1243 primary Adzuna matches. Across full descriptions, top skills include java, rest, graphql, while verified annual median pay is USD 188,000 (n=5). Market outlook is rated Competitive (Confidence: Medium).",
+  "top_skills": [
+    {
+      "skill": "java",
+      "posting_count": 8,
+      "share_pct": 53.3
+    },
+    {
+      "skill": "rest",
+      "posting_count": 6,
+      "share_pct": 40.0
+    },
+    {
+      "skill": "graphql",
+      "posting_count": 4,
+      "share_pct": 26.7
+    },
+    {
+      "skill": "postgresql",
+      "posting_count": 4,
+      "share_pct": 26.7
+    },
+    {
+      "skill": "react",
+      "posting_count": 4,
+      "share_pct": 26.7
+    },
+    {
+      "skill": "aws",
+      "posting_count": 3,
+      "share_pct": 20.0
+    },
+    {
+      "skill": "c++",
+      "posting_count": 3,
+      "share_pct": 20.0
+    },
+    {
+      "skill": "mongodb",
+      "posting_count": 3,
+      "share_pct": 20.0
+    },
+    {
+      "skill": "python",
+      "posting_count": 3,
+      "share_pct": 20.0
+    },
+    {
+      "skill": "typescript",
+      "posting_count": 3,
+      "share_pct": 20.0
+    }
+  ],
+  "per_posting_skills": [
+    {
+      "source": "jsearch",
+      "id": "LU1zNGxLS3RORW1rUEVjZ0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVzB5TldkRFV6QnNZMnhxY0RFdFpHSXdOMGhsVUhKVVl6bE1kalpLYURoRVNXRkliblIxTUhwWGNVWXRMWGsxWTJ0elkxQmZUV1pNVVZCdE1uQktRVlUxY1hKNGNFbDNjalZ3TWpkU1NUaEpialZOTFUwNVVHcDVOMUJqVjI1TFR6ZFpZblUwWDFWQ1EzbGxPRU5ZVG1adFlVNXVUR1V3TW1SSmIyaFhORzExVUd0Q1EwOFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRk16Tk9jbXM0YzBWbVQxVnhRMEV4VGxkQlVHdzFlSHBTU2paMzo4OTJkODQ4Yg",
+      "skills": [
+        "software engineering",
+        "python",
+        "javascript",
+        "react",
+        "c/c++",
+        "java",
+        "rust",
+        "golang"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "X0U1UmZURExPXzZ0YVphQkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVVo0UjJ4Q2VFMVRiSGt5TVRGWWNsWTRjekpvWmxOMlprSnBWRXBPTUhwWU1FUTJWbXRJVEV4UVNXSm5hRkJETjJkaVVsa3lVMEpPYkdWSWVHUm9jRlEzWlVwSVVXcFhSVE0xVDJselZtWTRNR0l6WkVSZlNtSnhaREkyZEdNME1UWmhUMlJWV1VsWldsRndhakZzWjNsdVYwSnlYMlIxZVRrMFpXZE5ZVE0yWTJ4Uk5tWVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRmQyZHRRbFYxWWtKME5FaHhUa3hET0ZwQmRtNVRkbXhWVTNsQjoxZWE3YWE3ZA",
+      "skills": [
+        "java",
+        "spring boot",
+        "rest",
+        "postgresql",
+        "mongodb",
+        "yugabytedb",
+        "bamboo",
+        "bitbucket",
+        "git",
+        "google cloud",
+        "aws",
+        "microsoft azure",
+        "github copilot",
+        "claude code",
+        "apache kafka",
+        "rabbitmq",
+        "spring batch",
+        "pyspark",
+        "jira",
+        "confluence"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "MXp2ajUxS3VfMWwtbGVnZEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVlpVVnpVelJESlljbnBSVFhWVE5GQmlVSEZ3YVRaTFZHVTRZMlJYTVc5c2JucFdlVWxEYlZkcFkwaEJjMnh6Um1ObmRqRnNVSGRQWDNvMVNWbEVOVU5aUzFsRloxVkdWek01YTBSVVNsVllNakZDVW5aYVYySmZlWEJvVDNaUFducHRlR05zV25sV0xUWkdNRlZhYmt4V1dWSndNMHBmVDA5QlJ6TlFRVk5FWTJ0dWRVRVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSVZuUTFWbkZNYldJelIwZFhYMEpuY2tSMVFpMURaRWhqVG5kUjpiMzJmODZkOQ",
+      "skills": [
+        "java",
+        "java/j2ee",
+        "datapower",
+        "mulesoft",
+        "esb",
+        "spring",
+        "spring boot",
+        "spring mvc",
+        "spring data",
+        "rest",
+        "soap",
+        "jax-rs/jax-ws",
+        "spring framework",
+        "oracle",
+        "sql",
+        "junit",
+        "react",
+        "angular",
+        "node.js",
+        "typescript",
+        "javascript",
+        "css",
+        "scss",
+        "bootstrap",
+        "jest",
+        "enzyme",
+        "mocha"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "cFBkMlJHaEJzdnlINXpXdkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZV2RXVUc1dVprbGFTMFZEWmpkemJtMHRTbnBOY2s5dmVrcGpSM1pqVnpsNWJVOVZSbmR3ZVRZdE5VUldRM2x0WVhOdFFXVnBSWE5KWjFkZlgzWkphV2h0T1hkZlIwRTRTM2RmV2pGYVVqQmlVbmRIVDNsNFVXVkVja0psVEZGVU9IWnRSa2RrTWtaMWJtRmxka1JvYmxZM1p6YzRhelZqTTJaZlNsbE1NeTFhUTNOMVprNFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSGFXNW1Uazh4TWxWWmNVWlFWVE5hZUd4elNXdFFjSEJ2VVVKQjo5Mzk0ZTdhZQ",
+      "skills": [
+        "c++",
+        "python",
+        "tcp/ip",
+        "udp",
+        "linux",
+        "ssh"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "QkM4cUN6MGl1ekppRVIyQkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVE5DUTNkd1pITnFaV3BGY0d0WE1qZHNkakppTm1kRFdGOUdORGhOT1RsNE1qQm9lSEpsV0ZsVE1HVm5TVlpCY1hjd05tNWZXVk5MY0VzdE1FRkNZbFIyYzNJNU9HRkhSVUp0U1ZsMGVEUmtTMHA1ZVRCeWMyODBiamRFVGxWWGJuZFlabEJhTWpWSWMwVnlOWGRUVDBOSlZ6RTFPRUpPYTI0MVFqWkhkWEYzVVhaT1lXVVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSFJXUnNURXRyUWxOMmFYRkplVjluY25oSlJtOHhjVjgzUTNWUjozZmY5ZDhjYg",
+      "skills": [
+        "android",
+        "c#",
+        "c++",
+        "java",
+        "perl"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "WTJobkQxZ1lsQXQ1R2dGbkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbVUxTldOc1RsZDJVRGhhWlV3eWJFaFlSVWxEV1hGSVZ6ZENPRlp0Y0VWMWVqUnZiR2MzVkhreFIxWXdkVGg2YzBsR1gzaE1jVll6VkRoWVRYVnNkRFI2TlRkU1IzcDBWR3B4VEcwNFZtMWZUbE5qVFVOcVRIRjFXRW8zZG1NeWQxbExiREEzY1VKNVlXcFdXVVJCV21oWlRrSXpVa2hOVkZadU9XVmthakJTWWpaUE1EVVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkR1pURkVNVTVDV1VGSk1WZFpNWFZXZDFGSFRHbHVTVmx5TlZsbjpkNWQyOWE0Zg",
+      "skills": [
+        "artificial intelligence",
+        "ruby on rails",
+        "react",
+        "typescript",
+        "postgresql",
+        "java",
+        "angular",
+        "object-oriented programming",
+        "test-driven development",
+        "tdd",
+        "service-oriented architecture",
+        "rest",
+        "graphql"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "dUs0QjB2LTJENGFxWDBkdUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbFpwUm5SNGRYVnhTV1ZzV2twSVNGOXBSa0p1TW5GTVFYcEJkMjlLUmpCaVoyMVJXa1JoY0hGNVgyTlNhVUZVWm5adFZFeG1UWHBHVjNsbVJIZEdlVlpYYnpOU2RUVXlWMU0xWHpCTE56UkxWSFIxZUU1Q1R6bFdNMVphUTBGbU1sRXlSV2hhVWxsSGRXOXBWakIxYkRWRVNsVmZSbUl4TUZZM1JsVm5NR1J3V25wT1pHWVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSFVtZ3RVVWRGWTJ0RVNXaFhOMU01YkdJMWJIRlZielJ4ZUY5bjpmZDUxM2FlZA",
+      "skills": [
+        "graphql",
+        "rest",
+        "swift",
+        "objective-c",
+        "uikit",
+        "swiftui",
+        "coreanimation",
+        "object-oriented programming"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "aDFYbXFXbkJFVU9SVFNGTkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVjlQVTJSeE4xVmxiazR6VkZWQlFYaDRTa3hFUWtkMGEyNUdSemhvYmpWNlowRmhNbWRVZVVRMGJIWkxjVnBCV0VaaGFHVlFiVk51WDFSeU5IQkNZMDVqUjJoblJHY3lORlJUWTBkZlIybE9UMlp2VlVWR01taEtUWFV4Y214cmQzaFZiREkyVG5NMU9WWTJha0puVHpkcFpGaElNMEpaZW1WMlZrSXhZVWN6ZWpRelpYb1NGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRmQxOHpXVlJUTTIxdk0zUjRkbVV3TmkxUmVuSkpWV2hMT1ZsQjplYzM1ODM1Mw",
+      "skills": [
+        "java",
+        "spring framework",
+        "apis",
+        "continuous integration and continuous delivery",
+        "ci/cd",
+        "pivotal cloud foundry",
+        "pcf",
+        "aws",
+        "google cloud",
+        "mongodb",
+        "aerospike",
+        "postgresql",
+        "github copilot",
+        "claude code",
+        "test-driven development",
+        "tdd",
+        "kafka",
+        "rabbitmq",
+        "jira",
+        "confluence"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "WFA3TklLOUxVTFdlZzA2WkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXblJTVW1WRk5tNVZZM1JNUm5jeFoybDNiemh2WDNoSk5YWTVRMGRKU1dSSVYzTkZjRnBtT1ZaMVJXUTJXV1p0TTNReldqTmFRalpFV1hsVWMzbFRNMDFsT1d0TldubEVlakZZYzBkdVdsOTNXSFF5Y0VoU09GaFlZMUZaZDNWcFRISnJkMWRWUldSYVJHMVlNV3RHTW01eFdYQnZlRTE0YzNCeFdVRnNXRmQwTjJ0RVYxY1NGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkR1lWSk5jM2xKYm1ONk0xRkZiakp3VW1wRGEwczFOekkwVm5aUjpjYjY2MWE1Zg",
+      "skills": [
+        "java",
+        "react",
+        "typescript",
+        "python",
+        "aws",
+        "docker",
+        "kubernetes",
+        "github",
+        "ci/cd"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "RmYxUlhyNFQ1Q1JiNXl2SUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXWFJsZVd0VFRVZzBWME0yVFZGUE5rOXhTM05vVTA1YVVVSkZSbTlITnpNMU9XSldXVk4xYTFkdFNtdFBhbHBWTlVKMlNUSnpUVm93WlhsNVlXVndWaTFKWnpSWmFGTXpNMHRaZUV0NlNGaGhXa1UxTUY5V1ZucFVhbXhEYW5aSFlXZGZhRzFTZVRST2QxbFZOSGMwVkVWRFVHSkhTRmRrVUhkbGJYbFhPRlJKTTFwaE4yOFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRllUSm9lRTVyY2xFMlRrTTRZazVhZEZCQ2J6QmFUMDFZT1hOUjplMjM5Zjc5MA",
+      "skills": [
+        "java",
+        "rest",
+        "rpc",
+        "graphql",
+        "postgresql",
+        "mysql",
+        "cassandra",
+        "mongodb"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "bGEzdXFWWHdyUUhFTVRGdUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVU5IVUZOMFkxODRRaTAxTjFoRlduRXlTbEJwZHpKa1YwSk1ObkZxTmsxRmMzSTNaRzUxYVZBMWFYaG9iVEZoVERaSmRqSkpiQzFYTFhOS2FsZFBNbnA0Vm5sQlRIQlFSVTAxWDAxZldIRk9RM05sUm04dFN6VTFPVkpwU2paNk9GTnJiRmxmUW05ZlZHeExZekZ0VFVOV1VXbEhMVlpaWm5KbGFXZE9ablpyYUZSNFFtTVNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkSGVWcFpWMnBwZEhSa1FVOU9kalV4Ylc1dFYweEJWVWh4ZFVobjoyYmJhM2ZmOA",
+      "skills": [
+        "ai solutions engineering",
+        "enterprise architecture",
+        "ai tooling",
+        "golden paths",
+        "agentic infrastructure",
+        "governance guardrails",
+        "reusable frameworks",
+        "technical debt management",
+        "enterprise governance",
+        "agent registries",
+        "agent pipelines",
+        "architecture assessment",
+        "internal ai enablement solutions",
+        "full-stack systems",
+        "enterprise design patterns",
+        "domain-driven design",
+        "distributed systems",
+        "service interfaces",
+        "production-ready architecture",
+        "ai-assisted development",
+        "model-generated output",
+        "ai systems",
+        "agentic systems",
+        "tool orchestration",
+        "mcp",
+        "retrieval-augmented generation",
+        "embeddings",
+        "vector search",
+        "knowledge retrieval pipelines",
+        "prompt/context engineering",
+        "formal ai evaluation",
+        "testing",
+        "cloud platforms",
+        "graph databases",
+        "data modeling",
+        "query tuning",
+        "indexing",
+        "query plans",
+        "code review",
+        "pairing",
+        "engineering standards",
+        "responsible ai practices",
+        "security",
+        "privacy",
+        "evaluation",
+        "governance",
+        "large language models",
+        "ai workloads",
+        "ai governance patterns",
+        "ai enablement tools",
+        "artificial intelligence"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "TWJrYUlvZ1NGV0dTTkRyRkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZa0Y0ZWxSTldHUTJTMjltTUMxblkwRnpjWEpqYlhGWVdUVkxkV2xDTlVSdE9GSldaREJYYVZacGNrMVRaVzFCYzBST05VaFdOREpmTmpGUFpETkNMWEJXTUdoaFlrNVdWRWMxYm14T09UVjRXREkzZG00eFRrWlBPV0U0UjJGeVluTklZbUZLZVdjd00xSlhNV3BtUlVOSk1UVXpNelJ5Tld4a1NscG1XRFZLZUc5clVVOFNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkRmEyaFRZbkF4Y21ocldTMXdaMWcxWlMxemMzRjJiWEJRZGxoMzozN2RhNjM3YQ",
+      "skills": [
+        "static timing analysis",
+        "c++",
+        "algorithms",
+        "data structures",
+        "timing-graph construction",
+        "delay calculation",
+        "timing propagation",
+        "clock analysis",
+        "constraint handling",
+        "incremental analysis",
+        "profiling",
+        "parallel execution",
+        "tests",
+        "correlation frameworks",
+        "numerical accuracy",
+        "analysis coverage",
+        "performance",
+        "vlsi algorithms",
+        "graph algorithms",
+        "complexity analysis",
+        "setup and hold checks",
+        "clock relationships",
+        "timing constraints",
+        "arrival and required times",
+        "cell-delay models",
+        "interconnect effects",
+        "incremental timing",
+        "path-based analysis",
+        "common-path pessimism removal",
+        "multi-mode/multi-corner analysis",
+        "variation models",
+        "signal integrity",
+        "advanced delay modeling",
+        "liberty libraries",
+        "sdc constraints",
+        "extracted parasitic data",
+        "multithreading",
+        "distributed algorithms",
+        "gpu acceleration",
+        "cuda",
+        "correlation and regression",
+        "testcases",
+        "c++ programming",
+        "vlsi",
+        "eda",
+        "chip-design",
+        "hardware"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "NHBZcHk2a3p0YlYwbjJ3akFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbE5STWxwaUxVUXlURVowVHpodlUyOTFiVFo2UWxrd1pEZE1ja1J3ZEd4ZllUYzNYekJEWmxoaFExa3RYM2xGV1hoZmJ5MXRWVXBTU1VGdGJVWTJZM0J1V1hWV0xUTmhYMGxEYldGVWRreDFPVEpCTW0xeU9VdG1ZM0Z6V2tSeFNFYzBUalJIT0d4QlJUSnRSMWRVVEVkelNuSlpVMGhIVDBGZmRrYzFjRkEyYzBOdGF6Y1NGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkR1VubFVZek5aY0hJNVVIVkRWblJRTlVWSFpYZzVOVFpRY0U1bjpjM2JkNjg0Nw",
+      "skills": [
+        "terraform search",
+        "terraform",
+        "hashicorp",
+        "infrastructure-as-code",
+        "iac",
+        "cloud infrastructure",
+        "compliance posture",
+        "terraform configuration",
+        "core of terraform",
+        "community edition",
+        "day 2 operations",
+        "ai-powered",
+        "cloud-native",
+        "golang",
+        "api development",
+        "open source",
+        "agile",
+        "ci/cd pipelines",
+        "debugging",
+        "rfcs",
+        "code review",
+        "pairing",
+        "software development",
+        "software engineering"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "YXBranVuX3VRWVBTNzZmQ0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZUzFOVDFKQldHNVZNbTVQTkhORmRXVlBZMUZwUVVSbE5ISkpZMFJKTmpCdmNWRlpRMTg0T1ZSSlJWbDVaRVZ2V0hSUFJuZENkVFkzVERWeFNEaEZRMkpYTjJJeFdFMTFlbEExTkdjelVrWXhNVFpTYUVrNVpHMHdhMVEyVW1Fd1NHUjVjakI2TTBaWlgybFdlRkoyYUdzNWNsOTVRV1pLWlRnelJFdHljR1F5U0RBM1EwZ1NGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkR1UxVmZSV3RpYm5CelIxOVpRbnAxV2tWcVVtTTNObk5WYldkQjo2MTBhYWRmYw",
+      "skills": [
+        "ios",
+        "swiftui",
+        "uikit",
+        "rxswift",
+        "combine",
+        "swift concurrency",
+        "graphql",
+        "rest",
+        "swift",
+        "mvvm",
+        "xctest",
+        "xcuitest",
+        "keychain",
+        "core ml",
+        "objective-c"
+      ]
+    },
+    {
+      "source": "jsearch",
+      "id": "aVg1dm1ubXd6WmEtdjBKZ0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbXhuV1haYVduQk9YMjVEYld0b2QybE9jV2hDWVZoTlJqQlJabm94TXpneFQyRmlOVmRoTkhSNWNYQkJabFpzYzNnM2RFaFlVbEo0TWpkVVZraHROSFZSWlZWUk9IUkZjbVJJYkVsdFltcElaVUp0UzFKZlgxQXdkRFZYY0dWc1drSm9WMmRUTVMxNWVtUTRRbFZUVHpBNVFVMXJaVzQxYkVwSVNXOHhOSGxwVUhOd1pta1NGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkR1pHVXhhRGN4TVU5dVJGQlZhMjgwYTJwRmNHUXlWMnBpV1VKMzpjMDk3YjhhMA",
+      "skills": []
+    }
+  ],
+  "top_employers": [
+    {
+      "employer": "Elastic",
+      "posting_count": 12
+    },
+    {
+      "employer": "Charles Schwab",
+      "posting_count": 5
+    },
+    {
+      "employer": "DataAnnotation",
+      "posting_count": 4
+    },
+    {
+      "employer": "Oracle Corporation",
+      "posting_count": 4
+    },
+    {
+      "employer": "Procore",
+      "posting_count": 4
+    },
+    {
+      "employer": "IBM",
+      "posting_count": 3
+    },
+    {
+      "employer": "Apex Systems",
+      "posting_count": 2
+    },
+    {
+      "employer": "Emerson",
+      "posting_count": 2
+    },
+    {
+      "employer": "Housecall Pro",
+      "posting_count": 2
+    },
+    {
+      "employer": "Jobot",
+      "posting_count": 2
+    }
+  ],
+  "recency": {
+    "stale_days": 21,
+    "dated_count": 69,
+    "last_24h": 0,
+    "last_7d": 37,
+    "within_stale_days": 63,
+    "older_than_stale_days": 6,
+    "unknown_date": 0,
+    "older_than_stale_share": 0.087
+  },
+  "salary": {
+    "sample_size": 5,
+    "disclosure_share_pct": 7.2,
+    "currency": "USD",
+    "period": "annual",
+    "median": 188000.0,
+    "p25": 150000.0,
+    "p75": 200000.0,
+    "methodology": "Calculated from verified, positive, non-predicted annual postings in one currency using each posting's midpoint ((salary_min + salary_max) / 2, or the single provided bound when only min or max is present).",
+    "excluded_predicted": 45,
+    "excluded_non_positive": 0,
+    "excluded_missing_currency": 0,
+    "excluded_other_currency": 0,
+    "excluded_non_annual": 0
+  },
+  "recommendations": {
+    "recommended_title": "Software Engineer",
+    "title_rule": "Most common normalized title among relevant postings (tie-broken by target role, then alphabetically).",
+    "salary_band": "USD 150,000 - 200,000 (median USD 188,000, annual)",
+    "salary_band_note": "Based on 5 verified annual salary posting(s) (P25-P75).",
+    "salary_confidence": "Low",
+    "top_skills": [
+      "java",
+      "rest",
+      "graphql",
+      "postgresql",
+      "react"
+    ]
+  },
+  "insights": [
+    {
+      "text": "There are 1,243 total job matches for software engineers in Austin, indicating robust demand.",
+      "what_this_means": "Anchor client volume updates on 69 verified title matches rather than 1243 unscreened search hits.",
+      "metric_key": "demand.total_matches",
+      "n": 69,
+      "confidence": "High",
+      "posting_ids": [
+        "adzuna:5996272974",
+        "adzuna:5996272946",
+        "adzuna:5975947797",
+        "adzuna:5994772344",
+        "adzuna:5996233668",
+        "adzuna:5994422570",
+        "adzuna:5996234281",
+        "adzuna:5978909009",
+        "adzuna:5972180668",
+        "adzuna:5982102734",
+        "adzuna:5994772126",
+        "adzuna:5988225894",
+        "adzuna:5981845576",
+        "adzuna:5989975507",
+        "adzuna:5993735106",
+        "adzuna:5989978241",
+        "adzuna:5992632488",
+        "adzuna:5989973342",
+        "adzuna:5973283151",
+        "adzuna:5993502432",
+        "adzuna:5983861164",
+        "adzuna:5983862005",
+        "adzuna:5993502929",
+        "adzuna:5983861431",
+        "adzuna:5993502952",
+        "adzuna:5993502930",
+        "adzuna:5993502129",
+        "adzuna:5993502878",
+        "adzuna:5988076392",
+        "adzuna:5998555187",
+        "adzuna:5993502239",
+        "adzuna:5981138316",
+        "adzuna:6000390924",
+        "adzuna:5991300544",
+        "adzuna:5990067081",
+        "adzuna:5993502454",
+        "adzuna:5993502328",
+        "adzuna:5993502250",
+        "adzuna:5993502921",
+        "adzuna:5993502915",
+        "adzuna:5964988857",
+        "adzuna:5989972318",
+        "adzuna:5998545109",
+        "adzuna:5993502319",
+        "adzuna:5980531765",
+        "adzuna:5999307225",
+        "adzuna:5966895741",
+        "adzuna:5998097841",
+        "adzuna:5991316867",
+        "adzuna:5968756436",
+        "jsearch:LU1zNGxLS3RORW1rUEVjZ0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVzB5TldkRFV6QnNZMnhxY0RFdFpHSXdOMGhsVUhKVVl6bE1kalpLYURoRVNXRkliblIxTUhwWGNVWXRMWGsxWTJ0elkxQmZUV1pNVVZCdE1uQktRVlUxY1hKNGNFbDNjalZ3TWpkU1NUaEpialZOTFUwNVVHcDVOMUJqVjI1TFR6ZFpZblUwWDFWQ1EzbGxPRU5ZVG1adFlVNXVUR1V3TW1SSmIyaFhORzExVUd0Q1EwOFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRk16Tk9jbXM0YzBWbVQxVnhRMEV4VGxkQlVHdzFlSHBTU2paMzo4OTJkODQ4Yg",
+        "jsearch:X0U1UmZURExPXzZ0YVphQkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVVo0UjJ4Q2VFMVRiSGt5TVRGWWNsWTRjekpvWmxOMlprSnBWRXBPTUhwWU1FUTJWbXRJVEV4UVNXSm5hRkJETjJkaVVsa3lVMEpPYkdWSWVHUm9jRlEzWlVwSVVXcFhSVE0xVDJselZtWTRNR0l6WkVSZlNtSnhaREkyZEdNME1UWmhUMlJWV1VsWldsRndhakZzWjNsdVYwSnlYMlIxZVRrMFpXZE5ZVE0yWTJ4Uk5tWVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRmQyZHRRbFYxWWtKME5FaHhUa3hET0ZwQmRtNVRkbXhWVTNsQjoxZWE3YWE3ZA",
+        "jsearch:MXp2ajUxS3VfMWwtbGVnZEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVlpVVnpVelJESlljbnBSVFhWVE5GQmlVSEZ3YVRaTFZHVTRZMlJYTVc5c2JucFdlVWxEYlZkcFkwaEJjMnh6Um1ObmRqRnNVSGRQWDNvMVNWbEVOVU5aUzFsRloxVkdWek01YTBSVVNsVllNakZDVW5aYVYySmZlWEJvVDNaUFducHRlR05zV25sV0xUWkdNRlZhYmt4V1dWSndNMHBmVDA5QlJ6TlFRVk5FWTJ0dWRVRVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSVZuUTFWbkZNYldJelIwZFhYMEpuY2tSMVFpMURaRWhqVG5kUjpiMzJmODZkOQ",
+        "jsearch:cFBkMlJHaEJzdnlINXpXdkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZV2RXVUc1dVprbGFTMFZEWmpkemJtMHRTbnBOY2s5dmVrcGpSM1pqVnpsNWJVOVZSbmR3ZVRZdE5VUldRM2x0WVhOdFFXVnBSWE5KWjFkZlgzWkphV2h0T1hkZlIwRTRTM2RmV2pGYVVqQmlVbmRIVDNsNFVXVkVja0psVEZGVU9IWnRSa2RrTWtaMWJtRmxka1JvYmxZM1p6YzRhelZqTTJaZlNsbE1NeTFhUTNOMVprNFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSGFXNW1Uazh4TWxWWmNVWlFWVE5hZUd4elNXdFFjSEJ2VVVKQjo5Mzk0ZTdhZQ",
+        "jsearch:QkM4cUN6MGl1ekppRVIyQkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVE5DUTNkd1pITnFaV3BGY0d0WE1qZHNkakppTm1kRFdGOUdORGhOT1RsNE1qQm9lSEpsV0ZsVE1HVm5TVlpCY1hjd05tNWZXVk5MY0VzdE1FRkNZbFIyYzNJNU9HRkhSVUp0U1ZsMGVEUmtTMHA1ZVRCeWMyODBiamRFVGxWWGJuZFlabEJhTWpWSWMwVnlOWGRUVDBOSlZ6RTFPRUpPYTI0MVFqWkhkWEYzVVhaT1lXVVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSFJXUnNURXRyUWxOMmFYRkplVjluY25oSlJtOHhjVjgzUTNWUjozZmY5ZDhjYg",
+        "jsearch:WTJobkQxZ1lsQXQ1R2dGbkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbVUxTldOc1RsZDJVRGhhWlV3eWJFaFlSVWxEV1hGSVZ6ZENPRlp0Y0VWMWVqUnZiR2MzVkhreFIxWXdkVGg2YzBsR1gzaE1jVll6VkRoWVRYVnNkRFI2TlRkU1IzcDBWR3B4VEcwNFZtMWZUbE5qVFVOcVRIRjFXRW8zZG1NeWQxbExiREEzY1VKNVlXcFdXVVJCV21oWlRrSXpVa2hOVkZadU9XVmthakJTWWpaUE1EVVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkR1pURkVNVTVDV1VGSk1WZFpNWFZXZDFGSFRHbHVTVmx5TlZsbjpkNWQyOWE0Zg",
+        "jsearch:dUs0QjB2LTJENGFxWDBkdUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbFpwUm5SNGRYVnhTV1ZzV2twSVNGOXBSa0p1TW5GTVFYcEJkMjlLUmpCaVoyMVJXa1JoY0hGNVgyTlNhVUZVWm5adFZFeG1UWHBHVjNsbVJIZEdlVlpYYnpOU2RUVXlWMU0xWHpCTE56UkxWSFIxZUU1Q1R6bFdNMVphUTBGbU1sRXlSV2hhVWxsSGRXOXBWakIxYkRWRVNsVmZSbUl4TUZZM1JsVm5NR1J3V25wT1pHWVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSFVtZ3RVVWRGWTJ0RVNXaFhOMU01YkdJMWJIRlZielJ4ZUY5bjpmZDUxM2FlZA",
+        "jsearch:aDFYbXFXbkJFVU9SVFNGTkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVjlQVTJSeE4xVmxiazR6VkZWQlFYaDRTa3hFUWtkMGEyNUdSemhvYmpWNlowRmhNbWRVZVVRMGJIWkxjVnBCV0VaaGFHVlFiVk51WDFSeU5IQkNZMDVqUjJoblJHY3lORlJUWTBkZlIybE9UMlp2VlVWR01taEtUWFV4Y214cmQzaFZiREkyVG5NMU9WWTJha0puVHpkcFpGaElNMEpaZW1WMlZrSXhZVWN6ZWpRelpYb1NGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRmQxOHpXVlJUTTIxdk0zUjRkbVV3TmkxUmVuSkpWV2hMT1ZsQjplYzM1ODM1Mw",
+        "jsearch:WFA3TklLOUxVTFdlZzA2WkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXblJTVW1WRk5tNVZZM1JNUm5jeFoybDNiemh2WDNoSk5YWTVRMGRKU1dSSVYzTkZjRnBtT1ZaMVJXUTJXV1p0TTNReldqTmFRalpFV1hsVWMzbFRNMDFsT1d0TldubEVlakZZYzBkdVdsOTNXSFF5Y0VoU09GaFlZMUZaZDNWcFRISnJkMWRWUldSYVJHMVlNV3RHTW01eFdYQnZlRTE0YzNCeFdVRnNXRmQwTjJ0RVYxY1NGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkR1lWSk5jM2xKYm1ONk0xRkZiakp3VW1wRGEwczFOekkwVm5aUjpjYjY2MWE1Zg",
+        "jsearch:RmYxUlhyNFQ1Q1JiNXl2SUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXWFJsZVd0VFRVZzBWME0yVFZGUE5rOXhTM05vVTA1YVVVSkZSbTlITnpNMU9XSldXVk4xYTFkdFNtdFBhbHBWTlVKMlNUSnpUVm93WlhsNVlXVndWaTFKWnpSWmFGTXpNMHRaZUV0NlNGaGhXa1UxTUY5V1ZucFVhbXhEYW5aSFlXZGZhRzFTZVRST2QxbFZOSGMwVkVWRFVHSkhTRmRrVUhkbGJYbFhPRlJKTTFwaE4yOFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRllUSm9lRTVyY2xFMlRrTTRZazVhZEZCQ2J6QmFUMDFZT1hOUjplMjM5Zjc5MA",
+        "jsearch:bGEzdXFWWHdyUUhFTVRGdUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVU5IVUZOMFkxODRRaTAxTjFoRlduRXlTbEJwZHpKa1YwSk1ObkZxTmsxRmMzSTNaRzUxYVZBMWFYaG9iVEZoVERaSmRqSkpiQzFYTFhOS2FsZFBNbnA0Vm5sQlRIQlFSVTAxWDAxZldIRk9RM05sUm04dFN6VTFPVkpwU2paNk9GTnJiRmxmUW05ZlZHeExZekZ0VFVOV1VXbEhMVlpaWm5KbGFXZE9ablpyYUZSNFFtTVNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkSGVWcFpWMnBwZEhSa1FVOU9kalV4Ylc1dFYweEJWVWh4ZFVobjoyYmJhM2ZmOA",
+        "jsearch:TWJrYUlvZ1NGV0dTTkRyRkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZa0Y0ZWxSTldHUTJTMjltTUMxblkwRnpjWEpqYlhGWVdUVkxkV2xDTlVSdE9GSldaREJYYVZacGNrMVRaVzFCYzBST05VaFdOREpmTmpGUFpETkNMWEJXTUdoaFlrNVdWRWMxYm14T09UVjRXREkzZG00eFRrWlBPV0U0UjJGeVluTklZbUZLZVdjd00xSlhNV3BtUlVOSk1UVXpNelJ5Tld4a1NscG1XRFZLZUc5clVVOFNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkRmEyaFRZbkF4Y21ocldTMXdaMWcxWlMxemMzRjJiWEJRZGxoMzozN2RhNjM3YQ",
+        "jsearch:NHBZcHk2a3p0YlYwbjJ3akFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbE5STWxwaUxVUXlURVowVHpodlUyOTFiVFo2UWxrd1pEZE1ja1J3ZEd4ZllUYzNYekJEWmxoaFExa3RYM2xGV1hoZmJ5MXRWVXBTU1VGdGJVWTJZM0J1V1hWV0xUTmhYMGxEYldGVWRreDFPVEpCTW0xeU9VdG1ZM0Z6V2tSeFNFYzBUalJIT0d4QlJUSnRSMWRVVEVkelNuSlpVMGhIVDBGZmRrYzFjRkEyYzBOdGF6Y1NGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkR1VubFVZek5aY0hJNVVIVkRWblJRTlVWSFpYZzVOVFpRY0U1bjpjM2JkNjg0Nw",
+        "jsearch:YXBranVuX3VRWVBTNzZmQ0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZUzFOVDFKQldHNVZNbTVQTkhORmRXVlBZMUZwUVVSbE5ISkpZMFJKTmpCdmNWRlpRMTg0T1ZSSlJWbDVaRVZ2V0hSUFJuZENkVFkzVERWeFNEaEZRMkpYTjJJeFdFMTFlbEExTkdjelVrWXhNVFpTYUVrNVpHMHdhMVEyVW1Fd1NHUjVjakI2TTBaWlgybFdlRkoyYUdzNWNsOTVRV1pLWlRnelJFdHljR1F5U0RBM1EwZ1NGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkR1UxVmZSV3RpYm5CelIxOVpRbnAxV2tWcVVtTTNObk5WYldkQjo2MTBhYWRmYw",
+        "jsearch:aVg1dm1ubXd6WmEtdjBKZ0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbXhuV1haYVduQk9YMjVEYld0b2QybE9jV2hDWVZoTlJqQlJabm94TXpneFQyRmlOVmRoTkhSNWNYQkJabFpzYzNnM2RFaFlVbEo0TWpkVVZraHROSFZSWlZWUk9IUkZjbVJJYkVsdFltcElaVUp0UzFKZlgxQXdkRFZYY0dWc1drSm9WMmRUTVMxNWVtUTRRbFZUVHpBNVFVMXJaVzQxYkVwSVNXOHhOSGxwVUhOd1pta1NGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkR1pHVXhhRGN4TVU5dVJGQlZhMjgwYTJwRmNHUXlWMnBpV1VKMzpjMDk3YjhhMA",
+        "jsearch:UUdpeWNuRzVma3VKdUYtakFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZWEJrWWsxSVJraFFkVFZHY2xoTFZVeE5hVnB1VkdGNFV6RmhVbmxYWTFwRlRteDFjWEpEYTAxaFRHbEpTRTlwYzBkTVFYQndPRWQ2YmxsTlltVlpOWEJTYUZKS1VtdDViVWd3TFVwU2VYUlFhVXRoVldsd04yNVpOblpYWTFSQ00ySm9XRVZTY0d0M2RqSTNSMGRxUjFRMVkxWkNOWE4xYTNwZlFWSmtRV2R1V1VZMVdYTVNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkSVFXNTVkV0pzTUVSbFlUVmlkVU5STUdSbWVWaE5NMk5tUlhSQjoxMDI3OTJiNw",
+        "jsearch:Vk1oU040TldXTFg1RUItbkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbkl4VTAwNE4zVlZhbXRRWm5aSWFrUjNZbTVYWVVoU2RGQmtjMjl2WmkxV2JXVTVkSGhYY2tac2J6WnhXbFJETVhSdVpXNHpVa2Q1ZEVGUVJYaENSR2R5YzFOTVh6WkpjMFZvVFhSSVFXUlVVa0owU1hka2RIaENYM2hXY0VoZk9WVXhhMXA1TmxCaFVVZEpObXBCVFRKRFZXeDBWRFIwV0RkSE0zTkJkekZJVEY5c1NuWVNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkSE5XdHJUVEZqYVUxNU1YZDNkaTEzYTFsM2JVWnFka1ZqU1ZoMzo5Njk5YTdhYw",
+        "jsearch:OEgwa0JXdGgtSnNnd2pHV0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXbkIyYUdOd05ISnRWMjVzWXpSaVNtZHhSbUpRZUhSV2VIRkZRamR6UW5vMlNIWkhZbmxVZWpGWk5tbFNSVkZrU0ZaUFpFZ3pUelZwU0c5a1ExWnFiaTEzVXpWRFRrMWlNVVo2YnpaS1EwRmZaa2QyUVZSUVIwSXlZMGgzUTB0eVpETkVlbGw0TWtSdU5YQnpjbEJaVEVzMk5qQkNhRkJhTkZKT2MzbEdUMkV3WkVGTE5EZ1NGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkSFMxUndlWGt4YmxJNFQxQjBkV3BZWDA5VU5TMUVVVXRVY0UxMzpmMGFhMzhiMQ",
+        "jsearch:ckJCc2hYVGhiQUxJOFdROUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVFpmTVZCcE4wbExUblJEWTNsbVptbGZPVk5LVUZFeUxVdEtTRVZNZFRCMWVVbEhjbHBpUWpNNGIxTjJTMkpKTnpGS09XTjBlblZYUzBvNFF6VnZWbXhFTVY5S2RsaHRWVkZCUmtjNFlUZE1OaTFUY3pCUVVWWkxlRU4zVUZSVlpWSmhlVmRLY2pFMVltVnNPSGs1UlZwdWNWbzJVbWxKVlRnM1FVeGFaR3RTUkdzM2VsVVNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkR1pGOW5PRFJaU0hkQmFHazNUVTVqTjA1RU1XRkxaSGg0VVhSMzo1MDM4MzYwOA"
+      ]
+    },
+    {
+      "text": "The median annual salary is USD 188,000.",
+      "what_this_means": "Use USD 150,000-200,000 (median USD 188,000) to calibrate budget expectations with the client (5 disclosed posting(s)).",
+      "metric_key": "salary.median",
+      "n": 5,
+      "confidence": "Low",
+      "posting_ids": [
+        "adzuna:5996272974",
+        "adzuna:5996272946",
+        "adzuna:5975947797",
+        "adzuna:5994422570",
+        "adzuna:5968756436"
+      ]
+    },
+    {
+      "text": "Java appears in 53.3% of postings.",
+      "what_this_means": "Confirm with the client which of java (8/15 full descriptions) are hard screening cutoffs versus trainable before reviewing profiles.",
+      "metric_key": "skills.top_1",
+      "n": 15,
+      "confidence": "Medium",
+      "posting_ids": [
+        "jsearch:LU1zNGxLS3RORW1rUEVjZ0FBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVzB5TldkRFV6QnNZMnhxY0RFdFpHSXdOMGhsVUhKVVl6bE1kalpLYURoRVNXRkliblIxTUhwWGNVWXRMWGsxWTJ0elkxQmZUV1pNVVZCdE1uQktRVlUxY1hKNGNFbDNjalZ3TWpkU1NUaEpialZOTFUwNVVHcDVOMUJqVjI1TFR6ZFpZblUwWDFWQ1EzbGxPRU5ZVG1adFlVNXVUR1V3TW1SSmIyaFhORzExVUd0Q1EwOFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRk16Tk9jbXM0YzBWbVQxVnhRMEV4VGxkQlVHdzFlSHBTU2paMzo4OTJkODQ4Yg",
+        "jsearch:X0U1UmZURExPXzZ0YVphQkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVVo0UjJ4Q2VFMVRiSGt5TVRGWWNsWTRjekpvWmxOMlprSnBWRXBPTUhwWU1FUTJWbXRJVEV4UVNXSm5hRkJETjJkaVVsa3lVMEpPYkdWSWVHUm9jRlEzWlVwSVVXcFhSVE0xVDJselZtWTRNR0l6WkVSZlNtSnhaREkyZEdNME1UWmhUMlJWV1VsWldsRndhakZzWjNsdVYwSnlYMlIxZVRrMFpXZE5ZVE0yWTJ4Uk5tWVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRmQyZHRRbFYxWWtKME5FaHhUa3hET0ZwQmRtNVRkbXhWVTNsQjoxZWE3YWE3ZA",
+        "jsearch:MXp2ajUxS3VfMWwtbGVnZEFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZVlpVVnpVelJESlljbnBSVFhWVE5GQmlVSEZ3YVRaTFZHVTRZMlJYTVc5c2JucFdlVWxEYlZkcFkwaEJjMnh6Um1ObmRqRnNVSGRQWDNvMVNWbEVOVU5aUzFsRloxVkdWek01YTBSVVNsVllNakZDVW5aYVYySmZlWEJvVDNaUFducHRlR05zV25sV0xUWkdNRlZhYmt4V1dWSndNMHBmVDA5QlJ6TlFRVk5FWTJ0dWRVRVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSVZuUTFWbkZNYldJelIwZFhYMEpuY2tSMVFpMURaRWhqVG5kUjpiMzJmODZkOQ",
+        "jsearch:QkM4cUN6MGl1ekppRVIyQkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVE5DUTNkd1pITnFaV3BGY0d0WE1qZHNkakppTm1kRFdGOUdORGhOT1RsNE1qQm9lSEpsV0ZsVE1HVm5TVlpCY1hjd05tNWZXVk5MY0VzdE1FRkNZbFIyYzNJNU9HRkhSVUp0U1ZsMGVEUmtTMHA1ZVRCeWMyODBiamRFVGxWWGJuZFlabEJhTWpWSWMwVnlOWGRUVDBOSlZ6RTFPRUpPYTI0MVFqWkhkWEYzVVhaT1lXVVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkSFJXUnNURXRyUWxOMmFYRkplVjluY25oSlJtOHhjVjgzUTNWUjozZmY5ZDhjYg",
+        "jsearch:WTJobkQxZ1lsQXQ1R2dGbkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZbVUxTldOc1RsZDJVRGhhWlV3eWJFaFlSVWxEV1hGSVZ6ZENPRlp0Y0VWMWVqUnZiR2MzVkhreFIxWXdkVGg2YzBsR1gzaE1jVll6VkRoWVRYVnNkRFI2TlRkU1IzcDBWR3B4VEcwNFZtMWZUbE5qVFVOcVRIRjFXRW8zZG1NeWQxbExiREEzY1VKNVlXcFdXVVJCV21oWlRrSXpVa2hOVkZadU9XVmthakJTWWpaUE1EVVNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkR1pURkVNVTVDV1VGSk1WZFpNWFZXZDFGSFRHbHVTVmx5TlZsbjpkNWQyOWE0Zg",
+        "jsearch:aDFYbXFXbkJFVU9SVFNGTkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXVjlQVTJSeE4xVmxiazR6VkZWQlFYaDRTa3hFUWtkMGEyNUdSemhvYmpWNlowRmhNbWRVZVVRMGJIWkxjVnBCV0VaaGFHVlFiVk51WDFSeU5IQkNZMDVqUjJoblJHY3lORlJUWTBkZlIybE9UMlp2VlVWR01taEtUWFV4Y214cmQzaFZiREkyVG5NMU9WWTJha0puVHpkcFpGaElNMEpaZW1WMlZrSXhZVWN6ZWpRelpYb1NGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRmQxOHpXVlJUTTIxdk0zUjRkbVV3TmkxUmVuSkpWV2hMT1ZsQjplYzM1ODM1Mw",
+        "jsearch:WFA3TklLOUxVTFdlZzA2WkFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXblJTVW1WRk5tNVZZM1JNUm5jeFoybDNiemh2WDNoSk5YWTVRMGRKU1dSSVYzTkZjRnBtT1ZaMVJXUTJXV1p0TTNReldqTmFRalpFV1hsVWMzbFRNMDFsT1d0TldubEVlakZZYzBkdVdsOTNXSFF5Y0VoU09GaFlZMUZaZDNWcFRISnJkMWRWUldSYVJHMVlNV3RHTW01eFdYQnZlRTE0YzNCeFdVRnNXRmQwTjJ0RVYxY1NGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkR1lWSk5jM2xKYm1ONk0xRkZiakp3VW1wRGEwczFOekkwVm5aUjpjYjY2MWE1Zg",
+        "jsearch:RmYxUlhyNFQ1Q1JiNXl2SUFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxXWFJsZVd0VFRVZzBWME0yVFZGUE5rOXhTM05vVTA1YVVVSkZSbTlITnpNMU9XSldXVk4xYTFkdFNtdFBhbHBWTlVKMlNUSnpUVm93WlhsNVlXVndWaTFKWnpSWmFGTXpNMHRaZUV0NlNGaGhXa1UxTUY5V1ZucFVhbXhEYW5aSFlXZGZhRzFTZVRST2QxbFZOSGMwVkVWRFVHSkhTRmRrVUhkbGJYbFhPRlJKTTFwaE4yOFNGMGhQT0dWaE4yWmlSelpMUlhaeU1GQjZjbGMyYVVGVkdpSkJTRTR3UlRkRllUSm9lRTVyY2xFMlRrTTRZazVhZEZCQ2J6QmFUMDFZT1hOUjplMjM5Zjc5MA"
+      ]
+    },
+    {
+      "text": "Elastic is the leading employer with 12 postings.",
+      "what_this_means": "Review Elastic's 12 posting(s) with the client as a local role benchmark across 35 hiring employer(s).",
+      "metric_key": "employers.top_1",
+      "n": 69,
+      "confidence": "High",
+      "posting_ids": [
+        "adzuna:5993502432",
+        "adzuna:5993502929",
+        "adzuna:5993502952",
+        "adzuna:5993502930",
+        "adzuna:5993502129",
+        "adzuna:5993502878",
+        "adzuna:5993502454",
+        "adzuna:5993502328",
+        "adzuna:5993502250",
+        "adzuna:5993502921",
+        "adzuna:5993502915",
+        "adzuna:5993502319"
+      ]
+    },
+    {
+      "text": "6 postings are older than 21 days, representing 8.7% of the sample.",
+      "what_this_means": "Keep client shortlist feedback fast, as 63/69 dated postings appeared within 21 days.",
+      "metric_key": "recency.older_than_stale_days",
+      "n": 69,
+      "confidence": "High",
+      "posting_ids": [
+        "adzuna:5972180668",
+        "adzuna:5973283151",
+        "adzuna:5964988857",
+        "adzuna:5966895741",
+        "adzuna:5968756436",
+        "jsearch:UUdpeWNuRzVma3VKdUYtakFBQUFBQT09OkVzd0JDb3dCUVVSRVlsZGxZWEJrWWsxSVJraFFkVFZHY2xoTFZVeE5hVnB1VkdGNFV6RmhVbmxYWTFwRlRteDFjWEpEYTAxaFRHbEpTRTlwYzBkTVFYQndPRWQ2YmxsTlltVlpOWEJTYUZKS1VtdDViVWd3TFVwU2VYUlFhVXRoVldsd04yNVpOblpYWTFSQ00ySm9XRVZTY0d0M2RqSTNSMGRxUjFRMVkxWkNOWE4xYTNwZlFWSmtRV2R1V1VZMVdYTVNGMGgxT0dWaE5IWnJSbkpwY25WeU9GQXdjRWMxTFVFd0dpSkJTRTR3UlRkSVFXNTVkV0pzTUVSbFlUVmlkVU5STUdSbWVWaE5NMk5tUlhSQjoxMDI3OTJiNw"
+      ]
+    }
+  ],
+  "rejected_insight_keys": [],
+  "run_notes": {
+    "qa_history": [
+      {
+        "round": 1,
+        "questions": [
+          "What kind of engineer are you hiring for (software, civil, mechanical, electrical, or data)?",
+          "Did you mean jobs statewide across Texas, or a specific city in Texas?"
+        ],
+        "answer": "Software engineer, Austin"
+      }
+    ],
+    "postings_collected": 69,
+    "postings_deduped": 69,
+    "postings_analysed": 69,
+    "full_descriptions_analysed": 15,
+    "snippet_only_excluded": 50,
+    "missing_skill_postings": 0,
+    "missing_skill_posting_ids": [],
+    "failed_skill_batches": 1,
+    "truncated_descriptions": 4,
+    "assumptions": [
+      "Country was inferred as US based on the state of Texas.",
+      "Texas is a state in the United States, inferred country US",
+      "LLM fallback at assess: used openai/gpt-oss-120b (GoogleAPIError).",
+      "search: added missing planned source call to match SearchPlan.",
+      "Inferred salary_period='annual' from Adzuna API convention for postings with numeric salaries.",
+      "Inferred currency='USD' from country='us' for postings without explicit currency.",
+      "LLM fallback at filter: used openai/gpt-oss-120b (GoogleAPIError).",
+      "LLM fallback at extract_skills_batch 2: used openai/gpt-oss-120b (GoogleAPIError).",
+      "Excluded 50 snippet-only/short posting(s) from skill extraction; used 15 full description(s) as denominator.",
+      "Truncated 4 job description(s) to 6000 chars for LLM skill extraction.",
+      "1 skill extraction batch(es) failed and were excluded from skill counts.",
+      "LLM fallback at brief: used openai/gpt-oss-120b (GoogleAPIError)."
+    ],
+    "models_used": [
+      "gemini-3.5-flash-lite",
+      "openai/gpt-oss-120b"
+    ],
+    "errors": [
+      "skill batch 3 failed: AllLLMsFailedError: Primary (gemini-3.5-flash-lite: GoogleAPIError) and fallback (openai/gpt-oss-120b: token-limit error) both failed."
+    ]
+  },
+  "generated_at": "2026-12-13T19:17:37.119435+00:00"
+}
