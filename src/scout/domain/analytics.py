@@ -1,4 +1,4 @@
-"""Pure Python market analytics, confidence scoring, and outlook heuristic."""
+"""Pure Python market analytics, confidence scoring, outlook, and recommendations."""
 
 from collections import Counter, defaultdict
 from collections.abc import Sequence
@@ -12,12 +12,22 @@ from scout.schemas import (
     EmployerStat,
     JobPosting,
     RecencyStats,
+    Recommendations,
     SalaryStats,
     SkillBatchResult,
 )
 
 ANNUAL_PERIODS: frozenset[str] = frozenset({"annual", "year", "yearly"})
 OUTLOOK_PROXY_DISCLAIMER = "Demand-only proxy with no talent supply data."
+RECOMMENDED_TITLE_RULE = (
+    "Most common normalized title among relevant postings "
+    "(tie-broken by target role, then alphabetically)."
+)
+SALARY_MEDIAN_METHODOLOGY = (
+    "Calculated from verified, positive, non-predicted annual postings in one currency "
+    "using each posting's midpoint ((salary_min + salary_max) / 2, or the single "
+    "provided bound when only min or max is present)."
+)
 
 
 def confidence_for_n(n: int) -> Literal["High", "Medium", "Low"]:
@@ -42,6 +52,70 @@ def _parse_iso_datetime(value: str) -> datetime | None:
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def compute_recommended_title(
+    postings: Sequence[JobPosting],
+    fallback_role: str | None,
+) -> str:
+    """Select the most common normalized title among relevant postings."""
+    if not postings:
+        return fallback_role or "Unknown Role"
+
+    counts: Counter[str] = Counter()
+    display_counts: dict[str, Counter[str]] = defaultdict(Counter)
+    for posting in postings:
+        cleaned = " ".join(posting.title.split())
+        norm = cleaned.lower()
+        counts[norm] += 1
+        display_counts[norm][cleaned] += 1
+
+    fallback_norm = " ".join((fallback_role or "").split()).lower()
+    best_norm = sorted(
+        counts.items(),
+        key=lambda item: (-item[1], item[0] != fallback_norm, item[0]),
+    )[0][0]
+    best_display = sorted(
+        display_counts[best_norm].items(),
+        key=lambda item: (-item[1], item[0]),
+    )[0][0]
+    return best_display
+
+
+def compute_recommendations(
+    *,
+    relevant_postings: Sequence[JobPosting],
+    fallback_role: str | None,
+    salary: SalaryStats,
+    salary_confidence: Literal["High", "Medium", "Low"],
+    top_skills: Sequence[Any],
+) -> Recommendations:
+    """Build code-computed Recommendations with >=5 salary guard and top 5 skills."""
+    recommended_title = compute_recommended_title(relevant_postings, fallback_role)
+
+    if salary.sample_size >= 5 and salary.p25 is not None and salary.p75 is not None and salary.median is not None:
+        salary_band = (
+            f"{salary.currency} {salary.p25:,.0f} - {salary.p75:,.0f} "
+            f"(median {salary.currency} {salary.median:,.0f}, annual)"
+        )
+        salary_band_note = (
+            f"Based on {salary.sample_size} verified annual salary posting(s) (P25-P75)."
+        )
+    else:
+        salary_band = None
+        salary_band_note = (
+            f"No salary band recommended: only {salary.sample_size} verified annual "
+            "salary posting(s) (< 5 minimum)."
+        )
+
+    return Recommendations(
+        recommended_title=recommended_title,
+        title_rule=RECOMMENDED_TITLE_RULE,
+        salary_band=salary_band,
+        salary_band_note=salary_band_note,
+        salary_confidence=salary_confidence,
+        top_skills=[s.skill for s in top_skills[:5]],
+    )
 
 
 def compute_recency(
@@ -176,6 +250,7 @@ def compute_salary_stats(
             SalaryStats(
                 sample_size=0,
                 disclosure_share_pct=0.0,
+                methodology=SALARY_MEDIAN_METHODOLOGY,
                 excluded_predicted=excluded_predicted,
                 excluded_non_positive=excluded_non_positive,
                 excluded_missing_currency=excluded_missing_currency,
@@ -215,6 +290,7 @@ def compute_salary_stats(
         median=round(float(statistics.median(sorted_vals)), 2),
         p25=round(_linear_percentile(sorted_vals, 0.25), 2),
         p75=round(_linear_percentile(sorted_vals, 0.75), 2),
+        methodology=SALARY_MEDIAN_METHODOLOGY,
         excluded_predicted=excluded_predicted,
         excluded_non_positive=excluded_non_positive,
         excluded_missing_currency=excluded_missing_currency,
@@ -232,44 +308,91 @@ def determine_outlook(
     recency: RecencyStats,
     config: ScoutConfig,
     allow_hard_to_fill: bool = True,
-) -> tuple[Literal["Favourable", "Competitive", "Hard to fill"], Literal["High", "Medium", "Low"], bool, str]:
-    """Determine outlook rating using documented thresholds checked in strict order."""
+    age_rule_skip_reason: str | None = None,
+) -> tuple[
+    Literal["Favourable", "Competitive", "Hard to fill"],
+    Literal["High", "Medium", "Low"],
+    bool,
+    str,
+    str,
+]:
+    """Determine outlook rating and code-written reason stating exact rule & numbers."""
+    skip_prefix = f"{age_rule_skip_reason} " if age_rule_skip_reason else ""
+
     if relevant_count < config.outlook_min_evidenced_postings:
+        reason = (
+            f"{skip_prefix}Defaulted to Competitive (not evidenced) because relevant_count="
+            f"{relevant_count} (< {config.outlook_min_evidenced_postings} minimum)."
+        )
         return (
             "Competitive",
             "Low",
             True,
             "Competitive (default, not evidenced)",
+            reason,
         )
+
+    stale_pct = round(recency.older_than_stale_share * 100.0, 1)
+    thresh_pct = round(config.outlook_stale_share_threshold * 100.0, 1)
 
     if (
         allow_hard_to_fill
         and recency.dated_count > 0
         and recency.older_than_stale_share >= config.outlook_stale_share_threshold
     ):
+        reason = (
+            f"Hard to fill rule fired: {recency.older_than_stale_days}/{recency.dated_count} "
+            f"dated postings ({stale_pct}%) are older than {recency.stale_days} days "
+            f"(>= {thresh_pct}% threshold)."
+        )
         return (
             "Hard to fill",
             confidence_for_n(relevant_count),
             False,
             "Hard to fill",
+            reason,
         )
 
-    is_competitive = (
+    matches_triggered = (
         total_matches is not None and total_matches >= config.outlook_competitive_total_matches
-    ) or distinct_employers >= config.outlook_competitive_employers
-    if is_competitive:
+    )
+    employers_triggered = distinct_employers >= config.outlook_competitive_employers
+
+    if matches_triggered or employers_triggered:
+        triggers = []
+        if matches_triggered:
+            triggers.append(
+                f"total_matches={total_matches} (>= {config.outlook_competitive_total_matches})"
+            )
+        if employers_triggered:
+            triggers.append(
+                f"distinct_employers={distinct_employers} (>= {config.outlook_competitive_employers})"
+            )
+        reason = f"{skip_prefix}Competitive rule fired: {' and '.join(triggers)}."
         return (
             "Competitive",
             confidence_for_n(relevant_count),
             False,
             "Competitive",
+            reason,
         )
+
+    reason = (
+        f"{skip_prefix}Favourable rule fired: relevant_count={relevant_count}, "
+        f"total_matches={total_matches}, distinct_employers={distinct_employers} "
+        f"(< {config.outlook_competitive_employers})"
+    )
+    if allow_hard_to_fill and recency.dated_count > 0:
+        reason += f", and {stale_pct}% older than {recency.stale_days} days (< {thresh_pct}%)."
+    else:
+        reason += "."
 
     return (
         "Favourable",
         confidence_for_n(relevant_count),
         False,
         "Favourable",
+        reason,
     )
 
 
@@ -279,8 +402,10 @@ def compute_market_analysis(
     skill_batches: Sequence[SkillBatchResult],
     total_matches: int | None,
     preferred_currency: str | None,
+    fallback_role: str | None = None,
     config: ScoutConfig,
     date_window_broadened: bool = False,
+    using_saved_data: bool = False,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Compute all numeric metrics, confidence tiers, outlook, and metric registry."""
@@ -304,89 +429,87 @@ def compute_market_analysis(
     full_descriptions_analysed = sum(
         batch.full_descriptions_analysed for batch in skill_batches
     )
-    top_skills, skill_posting_ids = aggregate_skills(
+    all_skills, skill_posting_ids = aggregate_skills(
         skill_batches,
         full_descriptions_analysed=full_descriptions_analysed,
     )
+    top_skills = [s for s in all_skills if s.posting_count >= 2][:10]
 
     demand_confidence = confidence_for_n(relevant_count)
     skills_confidence = confidence_for_n(full_descriptions_analysed)
     salary_confidence = confidence_for_n(salary.sample_size)
 
-    outlook_rating, outlook_confidence, outlook_is_default, outlook_label = determine_outlook(
+    allow_hard_to_fill = not date_window_broadened and not using_saved_data
+    skip_reasons: list[str] = []
+    if using_saved_data:
+        skip_reasons.append(
+            "Age rule skipped for saved job data (timestamps reflect saved capture)."
+        )
+    elif date_window_broadened:
+        skip_reasons.append(
+            f"Age rule skipped because search window was broadened past {config.initial_max_days_old} days."
+        )
+    age_rule_skip_reason = " ".join(skip_reasons) if skip_reasons else None
+
+    (
+        outlook_rating,
+        outlook_confidence,
+        outlook_is_default,
+        outlook_label,
+        outlook_reason,
+    ) = determine_outlook(
         relevant_count=relevant_count,
         total_matches=total_matches,
         distinct_employers=distinct_employers,
         recency=recency,
         config=config,
-        allow_hard_to_fill=not date_window_broadened,
+        allow_hard_to_fill=allow_hard_to_fill,
+        age_rule_skip_reason=age_rule_skip_reason,
     )
 
-    metric_registry: dict[str, dict[str, Any]] = {
-        "demand.relevant_count": {
+    recommendations = compute_recommendations(
+        relevant_postings=relevant_postings,
+        fallback_role=fallback_role,
+        salary=salary,
+        salary_confidence=salary_confidence,
+        top_skills=top_skills,
+    )
+
+    metric_registry: dict[str, dict[str, Any]] = {}
+    if relevant_count > 0:
+        demand_nums = [float(relevant_count)]
+        if total_matches is not None:
+            demand_nums.append(float(total_matches))
+        metric_registry["demand.relevant_count"] = {
             "value": relevant_count,
             "n": relevant_count,
             "confidence": demand_confidence,
             "posting_ids": all_ids,
-        },
-        "demand.sources": {
-            "value": sources_breakdown,
-            "n": relevant_count,
-            "confidence": demand_confidence,
-            "posting_ids": all_ids,
-        },
-        "recency.last_7d": {
-            "value": recency.last_7d,
-            "n": recency.dated_count,
-            "confidence": confidence_for_n(recency.dated_count),
-            "posting_ids": recency_ids["last_7d"],
-        },
-        "recency.older_than_stale_days": {
-            "value": recency.older_than_stale_days,
-            "n": recency.dated_count,
-            "confidence": confidence_for_n(recency.dated_count),
-            "posting_ids": recency_ids["older_than_stale_days"],
-        },
-        "employers.distinct_count": {
-            "value": distinct_employers,
-            "n": relevant_count,
-            "confidence": demand_confidence,
-            "posting_ids": all_ids,
-        },
-        "skills.full_descriptions_analysed": {
-            "value": full_descriptions_analysed,
-            "n": full_descriptions_analysed,
-            "confidence": skills_confidence,
-            "posting_ids": sorted({pid for pids in skill_posting_ids.values() for pid in pids}),
-        },
-        "salary.sample_size": {
-            "value": salary.sample_size,
-            "n": salary.sample_size,
-            "confidence": salary_confidence,
-            "posting_ids": salary_ids,
-        },
-        "salary.disclosure_share_pct": {
-            "value": salary.disclosure_share_pct,
-            "n": salary.sample_size,
-            "confidence": salary_confidence,
-            "posting_ids": salary_ids,
-        },
-        "outlook.rating": {
-            "value": outlook_label,
-            "n": relevant_count,
-            "confidence": outlook_confidence,
-            "posting_ids": all_ids,
-        },
-    }
-
+            "allowed_numbers": demand_nums,
+        }
     if total_matches is not None:
         metric_registry["demand.total_matches"] = {
             "value": total_matches,
             "n": relevant_count,
             "confidence": demand_confidence,
             "posting_ids": all_ids,
+            "allowed_numbers": [float(total_matches), float(relevant_count)],
         }
-
+    if recency.dated_count > 0:
+        stale_pct = round(recency.older_than_stale_share * 100.0, 1)
+        metric_registry["recency.older_than_stale_days"] = {
+            "value": recency.older_than_stale_days,
+            "n": recency.dated_count,
+            "confidence": confidence_for_n(recency.dated_count),
+            "posting_ids": recency_ids["older_than_stale_days"],
+            "allowed_numbers": [
+                float(recency.older_than_stale_days),
+                float(recency.dated_count),
+                float(recency.stale_days),
+                float(recency.last_7d),
+                stale_pct,
+            ],
+        }
     if top_employers:
         top_emp = top_employers[0]
         metric_registry["employers.top_1"] = {
@@ -394,28 +517,39 @@ def compute_market_analysis(
             "n": relevant_count,
             "confidence": demand_confidence,
             "posting_ids": employer_ids.get(top_emp.employer, []),
+            "allowed_numbers": [
+                float(top_emp.posting_count),
+                float(distinct_employers),
+                float(relevant_count),
+            ],
         }
-
-    for idx, skill_stat in enumerate(top_skills[:3], start=1):
-        metric_registry[f"skills.top_{idx}"] = {
-            "value": f"{skill_stat.skill} ({skill_stat.posting_count}/{full_descriptions_analysed}, {skill_stat.share_pct}%)",
-            "n": full_descriptions_analysed,
-            "confidence": skills_confidence,
-            "posting_ids": skill_posting_ids.get(skill_stat.skill, []),
-        }
-
+    if top_skills:
+        for idx, skill_stat in enumerate(top_skills[:3], start=1):
+            metric_registry[f"skills.top_{idx}"] = {
+                "value": f"{skill_stat.skill} ({skill_stat.posting_count}/{full_descriptions_analysed}, {skill_stat.share_pct}%)",
+                "n": full_descriptions_analysed,
+                "confidence": skills_confidence,
+                "posting_ids": skill_posting_ids.get(skill_stat.skill, []),
+                "allowed_numbers": [
+                    float(skill_stat.posting_count),
+                    float(full_descriptions_analysed),
+                    float(skill_stat.share_pct),
+                ],
+            }
     if salary.sample_size > 0 and salary.median is not None:
         metric_registry["salary.median"] = {
             "value": f"{salary.currency} {salary.median:,.0f}",
             "n": salary.sample_size,
             "confidence": salary_confidence,
             "posting_ids": salary_ids,
-        }
-        metric_registry["salary.middle_50"] = {
-            "value": f"{salary.currency} {salary.p25:,.0f} - {salary.p75:,.0f}",
-            "n": salary.sample_size,
-            "confidence": salary_confidence,
-            "posting_ids": salary_ids,
+            "allowed_numbers": [
+                float(salary.median),
+                float(salary.p25 or 0.0),
+                float(salary.p75 or 0.0),
+                float(salary.sample_size),
+                float(salary.disclosure_share_pct),
+                float(relevant_count),
+            ],
         }
 
     return {
@@ -430,12 +564,15 @@ def compute_market_analysis(
         "outlook_confidence": outlook_confidence,
         "outlook_is_default": outlook_is_default,
         "outlook_label": outlook_label,
+        "outlook_reason": outlook_reason,
         "outlook_proxy_disclaimer": OUTLOOK_PROXY_DISCLAIMER,
         "date_window_broadened": date_window_broadened,
+        "using_saved_data": using_saved_data,
         "recency": recency.model_dump(),
         "top_employers": [emp.model_dump() for emp in top_employers],
         "distinct_employers": distinct_employers,
         "top_skills": [s.model_dump() for s in top_skills],
         "salary": salary.model_dump(),
+        "recommendations": recommendations.model_dump(),
         "metric_registry": metric_registry,
     }

@@ -66,19 +66,28 @@ _FAKE_SKILL_CANDIDATES: tuple[str, ...] = (
     "sql",
     "excel",
     "power bi",
+    "powerbi",
     "tableau",
     "r",
     "pandas",
     "spark",
     "aws",
     "azure",
+    "microsoft azure",
     "gcp",
+    "google cloud",
     "docker",
     "kubernetes",
     "k8s",
     "postgresql",
+    "postgres",
     "snowflake",
     "bigquery",
+    "google big query",
+    "qlik sense",
+    "qliksense",
+    "sagemaker",
+    "sage maker",
     "machine learning",
     "dbt",
     "looker",
@@ -418,22 +427,35 @@ def _default_tool_calls(prompt_text: str) -> AIMessage:
 
 def _default_relevance(prompt_text: str) -> TitleRelevanceBatch:
     role_match = re.search(r"TARGET_ROLE:\s*(.+)", prompt_text)
-    target_role = (role_match.group(1) if role_match else "").strip().lower()
-    tokens = [t for t in re.findall(r"[a-z0-9]+", target_role) if len(t) > 2]
+    target_role = (role_match.group(1) if role_match else "").strip()
+    seniority_words = {
+        "junior",
+        "jr",
+        "senior",
+        "sr",
+        "lead",
+        "principal",
+        "staff",
+        "associate",
+        "intern",
+        "internship",
+    }
+    raw_tokens = re.findall(r"[a-z0-9]+", target_role.lower())
+    core_tokens = [t for t in raw_tokens if t not in seniority_words] or raw_tokens
 
     items_match = re.search(r"TITLES_JSON:\s*(\[.*\])", prompt_text, re.DOTALL)
     items = json.loads(items_match.group(1)) if items_match else []
 
     decisions: list[TitleRelevanceDecision] = []
     for item in items:
-        title_lower = str(item.get("title") or "").lower()
-        is_rel = any(tok in title_lower for tok in tokens) if tokens else True
+        title_tokens = set(re.findall(r"[a-z0-9]+", str(item.get("title") or "").lower()))
+        is_rel = all(tok in title_tokens for tok in core_tokens) if core_tokens else True
         decisions.append(
             TitleRelevanceDecision(
                 source=str(item["source"]),
                 id=str(item["id"]),
                 relevant=is_rel,
-                reason="keyword match" if is_rel else "title mismatch",
+                reason="same role family" if is_rel else "outside role family",
             )
         )
     return TitleRelevanceBatch(decisions=decisions)
@@ -483,40 +505,73 @@ def _default_narrative(prompt_text: str) -> NarrativeDraft:
 
     relevant_count = metrics.get("relevant_count", 0)
     outlook_label = metrics.get("outlook_label", "Competitive")
+    outlook_reason = str(
+        metrics.get("outlook_reason")
+        or f"Rated {outlook_label} from computed metrics."
+    )
 
     insights: list[NarrativeInsight] = []
     if "demand.relevant_count" in registry:
+        total = metrics.get("total_matches")
+        total_part = f" out of {total} primary Adzuna matches" if total is not None else ""
         insights.append(
             NarrativeInsight(
-                text=f"Analysed {relevant_count} relevant posting(s) across configured job boards.",
+                text=f"Analysed {relevant_count} relevant posting(s){total_part}.",
                 metric_key="demand.relevant_count",
             )
         )
-    if "skills.top_1" in registry:
-        top_skill = registry["skills.top_1"]["value"]
+    if "salary.median" in registry:
+        sal = metrics.get("salary") or {}
         insights.append(
             NarrativeInsight(
-                text=f"Top extracted skill from full descriptions is {top_skill}.",
-                metric_key="skills.top_1",
+                text=(
+                    f"Verified annual median pay is {sal.get('currency')} {sal.get('median'):,.0f} "
+                    f"(P25-P75: {sal.get('currency')} {sal.get('p25'):,.0f}-{sal.get('p75'):,.0f})."
+                ),
+                metric_key="salary.median",
             )
         )
-    if "salary.median" in registry:
-        sal = registry["salary.median"]["value"]
+    if "skills.top_1" in registry:
+        top_skills = metrics.get("top_skills") or []
+        if top_skills:
+            s0 = top_skills[0]
+            full_n = registry["skills.top_1"]["n"]
+            insights.append(
+                NarrativeInsight(
+                    text=(
+                        f"Top skill across full descriptions is {s0['skill']} "
+                        f"({s0['posting_count']}/{full_n}, {s0['share_pct']}%)."
+                    ),
+                    metric_key="skills.top_1",
+                )
+            )
+    if "employers.top_1" in registry:
+        top_emps = metrics.get("top_employers") or []
+        if top_emps:
+            e0 = top_emps[0]
+            insights.append(
+                NarrativeInsight(
+                    text=f"Top hiring employer is {e0['employer']} with {e0['posting_count']} posting(s).",
+                    metric_key="employers.top_1",
+                )
+            )
+    if "recency.older_than_stale_days" in registry:
+        rec = metrics.get("recency") or {}
+        pct = round((rec.get("older_than_stale_share") or 0.0) * 100.0, 1)
         insights.append(
             NarrativeInsight(
-                text=f"Observed annual median pay across verified postings is {sal}.",
-                metric_key="salary.median",
+                text=(
+                    f"{rec.get('older_than_stale_days')}/{rec.get('dated_count')} dated posting(s) "
+                    f"({pct}%) are older than {rec.get('stale_days')} days."
+                ),
+                metric_key="recency.older_than_stale_days",
             )
         )
 
     return NarrativeDraft(
-        outlook_reason=(
-            f"Market outlook rated {outlook_label} based on computed posting demand and recency."
-        ),
-        executive_summary=(
-            f"Scout analysed {relevant_count} relevant posting(s); market outlook is {outlook_label}."
-        ),
-        insights=insights,
+        outlook_reason=outlook_reason,
+        executive_summary=f"Market outlook is {outlook_label} across {relevant_count} relevant posting(s).",
+        insights=insights[:5],
     )
 
 

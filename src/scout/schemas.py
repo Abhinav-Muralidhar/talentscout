@@ -202,11 +202,27 @@ class SalaryStats(BaseModel):
     median: float | None = None
     p25: float | None = None
     p75: float | None = None
+    methodology: str = (
+        "Calculated from verified, positive, non-predicted annual postings in one currency "
+        "using each posting's midpoint ((salary_min + salary_max) / 2, or the single "
+        "provided bound when only min or max is present)."
+    )
     excluded_predicted: int = Field(default=0, ge=0)
     excluded_non_positive: int = Field(default=0, ge=0)
     excluded_missing_currency: int = Field(default=0, ge=0)
     excluded_other_currency: int = Field(default=0, ge=0)
     excluded_non_annual: int = Field(default=0, ge=0)
+
+
+class Recommendations(BaseModel):
+    """Code-computed hiring recommendations derived from market metrics."""
+
+    recommended_title: str
+    title_rule: str
+    salary_band: str | None = None
+    salary_band_note: str = ""
+    salary_confidence: Literal["High", "Medium", "Low"]
+    top_skills: list[str] = Field(default_factory=list, max_length=5)
 
 
 class NarrativeInsight(BaseModel):
@@ -275,6 +291,7 @@ class MarketBrief(BaseModel):
     top_employers: list[EmployerStat] = Field(default_factory=list)
     recency: RecencyStats
     salary: SalaryStats
+    recommendations: Recommendations
     insights: list[GroundedInsight] = Field(default_factory=list)
     rejected_insight_keys: list[str] = Field(default_factory=list)
     run_notes: RunNotes

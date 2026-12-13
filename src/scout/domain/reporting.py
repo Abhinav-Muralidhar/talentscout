@@ -1,7 +1,8 @@
-"""Grounded insight validation, template fallback, and JSON/Markdown export."""
+"""Insight validation, number checking, code summaries, and JSON/Markdown export."""
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+import re
 from typing import Any
 
 from scout.schemas import (
@@ -12,9 +13,19 @@ from scout.schemas import (
     NarrativeDraft,
     NarrativeInsight,
     RecencyStats,
+    Recommendations,
     RunNotes,
     SalaryStats,
     SkillStat,
+)
+
+_NUMBER_RE = re.compile(r"(?<![a-zA-Z0-9_])\d[\d,]*(?:\.\d+)?(?![a-zA-Z])")
+_INSIGHT_ORDER: tuple[str, ...] = (
+    "demand.relevant_count",
+    "salary.median",
+    "skills.top_1",
+    "employers.top_1",
+    "recency.older_than_stale_days",
 )
 
 
@@ -30,30 +41,201 @@ def dedupe_preserve_order(items: Sequence[str]) -> list[str]:
     return ordered
 
 
+def _extract_numbers(text: str) -> list[float]:
+    numbers: list[float] = []
+    for match in _NUMBER_RE.findall(text):
+        try:
+            numbers.append(float(match.replace(",", "")))
+        except ValueError:
+            continue
+    return numbers
+
+
+def _numbers_match_metric(text: str, allowed_numbers: Sequence[float]) -> bool:
+    extracted = _extract_numbers(text)
+    if not extracted:
+        return True
+    if not allowed_numbers:
+        return False
+    for num in extracted:
+        if not any(abs(num - allowed) <= 0.1 for allowed in allowed_numbers):
+            return False
+    return True
+
+
+def _template_insight_for_key(
+    metric_key: str,
+    analysis: Mapping[str, Any],
+    request: HiringRequest | None,
+) -> GroundedInsight | None:
+    registry = analysis.get("metric_registry") or {}
+    entry = registry.get(metric_key)
+    if entry is None:
+        return None
+
+    role = request.role if request else "the target role"
+    location = request.location if request else "the target location"
+
+    if metric_key == "demand.relevant_count":
+        total = analysis.get("total_matches")
+        total_part = f" (primary Adzuna total_matches={total})" if total is not None else ""
+        text = (
+            f"Filtered {analysis['relevant_count']} relevant posting(s) for {role} "
+            f"in {location}{total_part}."
+        )
+    elif metric_key == "demand.total_matches":
+        text = f"Primary Adzuna search reported {entry['value']} total matches across {analysis['relevant_count']} analysed postings."
+    elif metric_key == "salary.median":
+        sal = analysis["salary"]
+        text = (
+            f"Verified annual median pay is {sal['currency']} {sal['median']:,.0f} "
+            f"(middle 50%: {sal['currency']} {sal['p25']:,.0f}-{sal['p75']:,.0f}, "
+            f"disclosure {sal['disclosure_share_pct']}%)."
+        )
+    elif metric_key == "skills.top_1":
+        top_skill = analysis["top_skills"][0]
+        full_n = analysis["full_descriptions_analysed"]
+        text = (
+            f"Most frequent skill across {full_n} full description(s) is "
+            f"{top_skill['skill']} ({top_skill['posting_count']}/{full_n}, {top_skill['share_pct']}%)."
+        )
+    elif metric_key == "employers.top_1":
+        emp = analysis["top_employers"][0]
+        text = (
+            f"Top hiring employer in sample is {emp['employer']} ({emp['posting_count']} posting(s)) "
+            f"across {analysis['distinct_employers']} distinct employer(s)."
+        )
+    elif metric_key == "recency.older_than_stale_days":
+        rec = analysis["recency"]
+        pct = round(rec["older_than_stale_share"] * 100.0, 1)
+        text = (
+            f"{rec['older_than_stale_days']}/{rec['dated_count']} dated posting(s) "
+            f"({pct}%) are older than {rec['stale_days']} days."
+        )
+    else:
+        text = f"{metric_key}: {entry['value']}."
+
+    return GroundedInsight(
+        text=text,
+        metric_key=metric_key,
+        n=int(entry["n"]),
+        confidence=entry["confidence"],
+        posting_ids=list(entry.get("posting_ids") or []),
+    )
+
+
+def build_template_insights(
+    analysis: Mapping[str, Any],
+    request: HiringRequest | None,
+) -> list[GroundedInsight]:
+    """Generate up to 5 deterministic code-templated insights across categories."""
+    insights: list[GroundedInsight] = []
+    for key in _INSIGHT_ORDER:
+        item = _template_insight_for_key(key, analysis, request)
+        if item is not None:
+            insights.append(item)
+        if len(insights) >= 5:
+            break
+    return insights
+
+
 def validate_insights(
     insights: Sequence[NarrativeInsight],
-    metric_registry: Mapping[str, Mapping[str, Any]],
+    analysis: Mapping[str, Any],
+    request: HiringRequest | None,
 ) -> tuple[list[GroundedInsight], list[str]]:
-    """Reject insights citing unknown metric keys; attach n, confidence, and IDs."""
+    """Validate keys and numbers in LLM insight text; replace mismatches with templates."""
+    metric_registry = analysis.get("metric_registry") or {}
     accepted: list[GroundedInsight] = []
     rejected_keys: list[str] = []
+    seen_keys: set[str] = set()
 
     for insight in insights:
-        entry = metric_registry.get(insight.metric_key)
-        if entry is None:
-            rejected_keys.append(insight.metric_key)
+        if len(accepted) >= 5:
+            break
+        key = insight.metric_key
+        if key in seen_keys:
             continue
+        entry = metric_registry.get(key)
+        if entry is None:
+            rejected_keys.append(key)
+            continue
+
+        allowed_numbers = entry.get("allowed_numbers") or []
+        if not _numbers_match_metric(insight.text, allowed_numbers):
+            rejected_keys.append(f"{key} (number mismatch)")
+            fallback_item = _template_insight_for_key(key, analysis, request)
+            if fallback_item is not None:
+                accepted.append(fallback_item)
+                seen_keys.add(key)
+            continue
+
         accepted.append(
             GroundedInsight(
                 text=insight.text,
-                metric_key=insight.metric_key,
+                metric_key=key,
                 n=int(entry["n"]),
                 confidence=entry["confidence"],
                 posting_ids=list(entry.get("posting_ids") or []),
             )
         )
+        seen_keys.add(key)
 
-    return accepted, rejected_keys
+    if not accepted and metric_registry:
+        accepted = build_template_insights(analysis, request)
+
+    return accepted[:5], rejected_keys
+
+
+def build_executive_summary(
+    analysis: Mapping[str, Any],
+    request: HiringRequest | None,
+) -> str:
+    """Build a 2-3 sentence summary from role, location, total matches, skills, pay, outlook."""
+    role = request.role if request else "Target role"
+    location = request.location if request else "target location"
+    relevant_count = int(analysis.get("relevant_count") or 0)
+    total_matches = analysis.get("total_matches")
+    outlook_label = str(analysis.get("outlook_label") or "Competitive")
+
+    if relevant_count == 0:
+        total_part = f" (primary Adzuna total_matches={total_matches})" if total_matches is not None else ""
+        return (
+            f"No relevant postings were found for {role} in {location}{total_part}. "
+            f"Outlook is {outlook_label} with no market numbers invented."
+        )
+
+    total_phrase = (
+        f" against {total_matches} primary Adzuna matches"
+        if total_matches is not None
+        else ""
+    )
+    sentence_1 = (
+        f"Scout analysed {relevant_count} relevant {role} posting(s) in {location}"
+        f"{total_phrase}."
+    )
+
+    top_skills = analysis.get("top_skills") or []
+    skills_phrase = (
+        f"top skills include {', '.join(s['skill'] for s in top_skills[:3])}"
+        if top_skills
+        else "no repeated skills met the minimum 2-mention threshold"
+    )
+    sal = analysis.get("salary") or {}
+    if sal.get("sample_size", 0) > 0 and sal.get("median") is not None:
+        pay_phrase = (
+            f"verified annual median pay is {sal['currency']} {sal['median']:,.0f} "
+            f"(n={sal['sample_size']})"
+        )
+    else:
+        pay_phrase = "no verified annual salary data was disclosed"
+    sentence_2 = f"Across full descriptions, {skills_phrase}, while {pay_phrase}."
+
+    sentence_3 = (
+        f"Market outlook is rated {outlook_label} "
+        f"(Confidence: {analysis.get('outlook_confidence', 'Low')})."
+    )
+    return f"{sentence_1} {sentence_2} {sentence_3}"
 
 
 def build_template_narrative(
@@ -61,78 +243,19 @@ def build_template_narrative(
     request: HiringRequest | None,
 ) -> NarrativeDraft:
     """Deterministic template narrative used when both Gemini and Groq fail."""
-    role = request.role if request else "Target role"
-    location = request.location if request else "target location"
-    relevant_count = int(analysis.get("relevant_count") or 0)
-    outlook_label = str(analysis.get("outlook_label") or "Competitive")
-    full_descs = int(analysis.get("full_descriptions_analysed") or 0)
-    registry = analysis.get("metric_registry") or {}
-
-    if relevant_count == 0:
-        return NarrativeDraft(
-            outlook_reason=(
-                f"Rated {outlook_label} by default because 0 relevant postings were available."
-            ),
-            executive_summary=(
-                f"No relevant postings were found for {role} in {location}; "
-                "no market statistics can be computed."
-            ),
-            insights=[
-                NarrativeInsight(
-                    text="Zero relevant postings matched after deduplication and filtering.",
-                    metric_key="demand.relevant_count",
-                )
-            ]
-            if "demand.relevant_count" in registry
-            else [],
-        )
-
-    insights: list[NarrativeInsight] = []
-    if "demand.relevant_count" in registry:
-        insights.append(
-            NarrativeInsight(
-                text=f"Analysed {relevant_count} relevant posting(s) for {role} in {location}.",
-                metric_key="demand.relevant_count",
-            )
-        )
-    if "skills.top_1" in registry:
-        insights.append(
-            NarrativeInsight(
-                text=f"Most frequent skill across {full_descs} full description(s): {registry['skills.top_1']['value']}.",
-                metric_key="skills.top_1",
-            )
-        )
-    if "salary.median" in registry:
-        insights.append(
-            NarrativeInsight(
-                text=f"Verified annual median pay is {registry['salary.median']['value']}.",
-                metric_key="salary.median",
-            )
-        )
-    if "recency.older_than_stale_days" in registry:
-        stale_days = (analysis.get("recency") or {}).get("stale_days", 21)
-        insights.append(
-            NarrativeInsight(
-                text=f"{registry['recency.older_than_stale_days']['value']} dated posting(s) have been open longer than {stale_days} days.",
-                metric_key="recency.older_than_stale_days",
-            )
-        )
-
-    low_note = " (low sample; limited evidence)" if relevant_count < 10 else ""
+    templated = build_template_insights(analysis, request)
     return NarrativeDraft(
-        outlook_reason=(
-            f"Rated {outlook_label} from posting volume, employer breadth, and recency{low_note}."
-        ),
-        executive_summary=(
-            f"Template brief for {role} in {location}: {relevant_count} relevant posting(s) "
-            f"analysed{low_note}; outlook is {outlook_label}."
-        ),
-        insights=insights,
+        outlook_reason=str(analysis.get("outlook_reason") or ""),
+        executive_summary=build_executive_summary(analysis, request),
+        insights=[
+            NarrativeInsight(text=item.text, metric_key=item.metric_key)
+            for item in templated
+        ],
     )
 
 
 def render_market_brief_markdown(brief: MarketBrief) -> str:
-    """Render a MarketBrief into clean, auditable Markdown."""
+    """Render a MarketBrief into clean, auditable Markdown (without raw posting IDs)."""
     role = brief.request.role if brief.request else "Unknown Role"
     location = brief.request.location if brief.request else "Unknown Location"
     country = brief.request.country.upper() if brief.request else "--"
@@ -144,6 +267,21 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
         "",
         "## Executive Summary",
         brief.executive_summary,
+        "",
+        "## Recommendations",
+        f"- **Recommended Title:** {brief.recommendations.recommended_title} ({brief.recommendations.title_rule})",
+        (
+            f"- **Salary Band:** {brief.recommendations.salary_band} "
+            f"(Confidence: {brief.recommendations.salary_confidence})"
+            if brief.recommendations.salary_band
+            else f"- **Salary Band:** None — {brief.recommendations.salary_band_note} "
+            f"(Confidence: {brief.recommendations.salary_confidence})"
+        ),
+        (
+            f"- **Top 5 Skills:** {', '.join(brief.recommendations.top_skills)}"
+            if brief.recommendations.top_skills
+            else "- **Top 5 Skills:** None with >=2 mentions"
+        ),
         "",
         "## Market Outlook",
         f"- **Rating:** {brief.outlook_label} (Confidence: {brief.outlook_confidence})",
@@ -174,7 +312,7 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
     lines.extend(
         [
             "",
-            f"## Top Skills (Full Descriptions Analysed: n={brief.run_notes.full_descriptions_analysed}, Confidence: {brief.skills_confidence})",
+            f"## Top Skills (top 10 with >=2 mentions; Full Descriptions Analysed: n={brief.run_notes.full_descriptions_analysed}, Confidence: {brief.skills_confidence})",
         ]
     )
     if brief.top_skills:
@@ -183,13 +321,14 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
                 f"- {skill.skill}: {skill.posting_count}/{brief.run_notes.full_descriptions_analysed} ({skill.share_pct}%)"
             )
     else:
-        lines.append("- No skills extracted from full descriptions.")
+        lines.append("- No skills appeared in at least 2 full descriptions.")
 
     lines.extend(
         [
             "",
             f"## Annual Compensation (Verified n={brief.salary.sample_size}, Confidence: {brief.salary_confidence})",
             f"- **Disclosure share:** {brief.salary.disclosure_share_pct}% ({brief.salary.sample_size}/{brief.relevant_count})",
+            f"- **Methodology:** {brief.salary.methodology}",
         ]
     )
     if brief.salary.sample_size > 0 and brief.salary.median is not None:
@@ -206,10 +345,8 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
     lines.extend(["", "## Grounded Insights"])
     if brief.insights:
         for insight in brief.insights:
-            ids_preview = ", ".join(insight.posting_ids[:5])
-            suffix = ", ..." if len(insight.posting_ids) > 5 else ""
             lines.append(
-                f"- {insight.text} [`{insight.metric_key}`, n={insight.n}, {insight.confidence}, ids: {ids_preview}{suffix}]"
+                f"- {insight.text} (based on {insight.n} postings, confidence: {insight.confidence}, metric: `{insight.metric_key}`)"
             )
     else:
         lines.append("- No validated metric-cited insights generated.")
@@ -267,7 +404,8 @@ def build_market_brief_model(
     *,
     request: HiringRequest | None,
     analysis: Mapping[str, Any],
-    narrative: NarrativeDraft,
+    outlook_reason: str,
+    executive_summary: str,
     insights: list[GroundedInsight],
     rejected_keys: list[str],
     run_notes: RunNotes,
@@ -287,14 +425,15 @@ def build_market_brief_model(
         outlook_is_default=bool(analysis.get("outlook_is_default")),
         outlook_label=str(analysis["outlook_label"]),
         outlook_proxy_disclaimer=str(analysis["outlook_proxy_disclaimer"]),
-        outlook_reason=narrative.outlook_reason,
-        executive_summary=narrative.executive_summary,
+        outlook_reason=outlook_reason,
+        executive_summary=executive_summary,
         top_skills=[SkillStat(**item) for item in analysis.get("top_skills") or []],
         top_employers=[
             EmployerStat(**item) for item in analysis.get("top_employers") or []
         ],
         recency=RecencyStats(**analysis["recency"]),
         salary=SalaryStats(**analysis["salary"]),
+        recommendations=Recommendations(**analysis["recommendations"]),
         insights=insights,
         rejected_insight_keys=rejected_keys,
         run_notes=run_notes,

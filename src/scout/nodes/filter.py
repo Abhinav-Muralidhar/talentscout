@@ -10,6 +10,47 @@ from scout.services.llm import ScoutLLM
 from scout.state import GraphState
 
 
+_SENIORITY_WORDS: frozenset[str] = frozenset(
+    {
+        "junior",
+        "jr",
+        "senior",
+        "sr",
+        "lead",
+        "principal",
+        "staff",
+        "associate",
+        "intern",
+        "internship",
+        "entry",
+        "level",
+        "mid",
+        "i",
+        "ii",
+        "iii",
+    }
+)
+
+
+def _core_tokens(phrase: str) -> list[str]:
+    tokens = re.findall(r"[a-z0-9]+", phrase.lower())
+    core = [tok for tok in tokens if tok not in _SENIORITY_WORDS]
+    return core or tokens
+
+
+def matches_role_or_variant(
+    title: str,
+    phrases: list[str],
+) -> bool:
+    """Fallback matcher: require all core tokens of role or a planned variant."""
+    title_tokens = set(re.findall(r"[a-z0-9]+", title.lower()))
+    for phrase in phrases:
+        core = _core_tokens(phrase)
+        if core and all(tok in title_tokens for tok in core):
+            return True
+    return False
+
+
 def _keyword_relevant_postings(
     postings: list[JobPosting],
     request: HiringRequest,
@@ -19,18 +60,10 @@ def _keyword_relevant_postings(
     phrases = [request.role]
     if plan is not None:
         phrases.extend(plan.title_variants)
-    tokens = {
-        tok
-        for phrase in phrases
-        for tok in re.findall(r"[a-z0-9]+", phrase.lower())
-        if len(tok) > 2
-    }
-    if not tokens:
-        return list(postings)
     return [
         posting
         for posting in postings
-        if any(tok in posting.title.lower() for tok in tokens)
+        if matches_role_or_variant(posting.title, phrases)
     ]
 
 
@@ -53,7 +86,10 @@ def make_filter_node(llm: ScoutLLM):
             for posting in deduped
         ]
         prompt = (
-            "Evaluate whether each job title is relevant to the target hiring request.\n"
+            "Evaluate whether each job title belongs to the SAME role family as TARGET_ROLE "
+            "(not merely related roles or adjacent functions).\n"
+            "Accept seniority, domain, or tool modifiers within the same role family; "
+            "reject adjacent roles from a different role family.\n"
             f"TARGET_ROLE: {request.role}\n"
             f"SENIORITY: {request.seniority or 'any'}\n"
             f"TITLES_JSON: {json.dumps(titles_payload)}"

@@ -30,6 +30,7 @@ class GraphState(TypedDict):
     """Shared state passed across Talent Market Scout graph nodes."""
 
     raw_request: str
+    using_saved_data: bool
     request: HiringRequest | None
     questions: list[str]
     answers: Annotated[list[str], operator.add]

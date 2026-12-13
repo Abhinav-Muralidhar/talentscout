@@ -235,11 +235,14 @@ def test_groq_fallback_with_json_schema_and_double_failure_template(tmp_path: Pa
     )
 
     brief: MarketBrief = template_result["market_brief"]
-    assert "Template brief" in brief.executive_summary
+    assert "Scout analysed 20 relevant Data Analyst posting(s) in Bangalore" in brief.executive_summary
     assert "template" in brief.run_notes.models_used
     assert "gemini-3.5-flash-lite" in brief.run_notes.models_used
     assert brief.run_notes.assumptions.count("Duplicate note") == 1
     assert brief.run_notes.postings_analysed == 20
+    assert brief.recommendations.recommended_title == "Data Analyst"
+    assert brief.recommendations.salary_band is not None
+    assert len(brief.insights) <= 5
 
     json_path = Path(template_result["output_paths"]["json"])
     md_path = Path(template_result["output_paths"]["markdown"])

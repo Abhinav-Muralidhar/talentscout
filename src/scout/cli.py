@@ -87,7 +87,10 @@ def run_cli_session(
     graph = build_graph(llm=llm, source_factory=source_factory, config=cfg)
     run_config = new_thread_config(max_concurrency=cfg.skill_max_concurrency)
 
-    initial_input: dict[str, object] = {"raw_request": raw_request}
+    initial_input: dict[str, object] = {
+        "raw_request": raw_request,
+        "using_saved_data": saved_jobs,
+    }
     if saved_jobs:
         initial_input["assumptions"] = [
             "Data source: saved probe files (.cache/probe/) — not live API data."

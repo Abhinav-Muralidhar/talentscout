@@ -45,6 +45,7 @@ _ALLOWED_MSGPACK_MODULES: list[tuple[str, str]] = [
     ("scout.schemas", "EmployerStat"),
     ("scout.schemas", "RecencyStats"),
     ("scout.schemas", "SalaryStats"),
+    ("scout.schemas", "Recommendations"),
     ("scout.schemas", "GroundedInsight"),
     ("scout.schemas", "RunNotes"),
     ("scout.schemas", "MarketBrief"),

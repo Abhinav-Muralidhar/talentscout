@@ -9,17 +9,26 @@ from scout.domain.analytics import (
     confidence_for_n,
     determine_outlook,
 )
-from scout.domain.reporting import dedupe_preserve_order, validate_insights
+from scout.domain.reporting import (
+    build_executive_summary,
+    build_market_brief_model,
+    dedupe_preserve_order,
+    render_market_brief_markdown,
+    validate_insights,
+)
 from scout.domain.skills import (
     filter_and_normalize_posting_skills,
     is_full_description,
     truncate_description,
 )
+from scout.nodes.filter import matches_role_or_variant
 from scout.schemas import (
+    HiringRequest,
     JobPosting,
     NarrativeInsight,
     PostingSkills,
     RecencyStats,
+    RunNotes,
     SkillBatchResult,
 )
 
@@ -79,6 +88,13 @@ def test_skill_grounding_aliases_once_per_posting_and_snippet_exclusion() -> Non
     )
     assert postgres_only == ["postgresql", "kubernetes"]
 
+    # New aliases: google big query, qliksense, sage maker
+    new_aliases = filter_and_normalize_posting_skills(
+        ["google big query", "qliksense", "sage maker"],
+        "Experience with Google Big Query, QlikSense, and Sage Maker required.",
+    )
+    assert new_aliases == ["bigquery", "qlik sense", "sagemaker"]
+
     truncated, was_truncated = truncate_description("A" * 6500, cfg.max_description_chars_for_llm)
     assert was_truncated is True
     assert len(truncated) == 6000
@@ -124,7 +140,7 @@ def test_confidence_tiers_and_outlook_heuristic_order() -> None:
     assert cfg.outlook_stale_days == 21
 
     # 1. < 10 relevant -> Competitive, Low, default=True
-    low_rating, low_conf, is_def, label = determine_outlook(
+    low_rating, low_conf, is_def, label, low_reason = determine_outlook(
         relevant_count=5,
         total_matches=1000,
         distinct_employers=1,
@@ -137,9 +153,10 @@ def test_confidence_tiers_and_outlook_heuristic_order() -> None:
         True,
         "Competitive (default, not evidenced)",
     )
+    assert "relevant_count=5" in low_reason
 
     # 2. >= 10 relevant and >= 50% older than 21 days -> Hard to fill (checked BEFORE Competitive)
-    hard_rating, hard_conf, hard_def, _ = determine_outlook(
+    hard_rating, hard_conf, hard_def, _, hard_reason = determine_outlook(
         relevant_count=12,
         total_matches=900,
         distinct_employers=20,
@@ -147,20 +164,23 @@ def test_confidence_tiers_and_outlook_heuristic_order() -> None:
         config=cfg,
     )
     assert (hard_rating, hard_conf, hard_def) == ("Hard to fill", "Medium", False)
+    assert "5/10 dated postings (50.0%) are older than 21 days" in hard_reason
 
     # 2b. When date window was broadened past 30 days, Hard to fill age rule is skipped
-    broadened_rating, _, _, _ = determine_outlook(
+    broadened_rating, _, _, _, broadened_reason = determine_outlook(
         relevant_count=12,
         total_matches=100,
         distinct_employers=5,
         recency=RecencyStats(dated_count=10, older_than_stale_days=8, older_than_stale_share=0.8),
         config=cfg,
         allow_hard_to_fill=False,
+        age_rule_skip_reason="Age rule skipped because search window was broadened past 30 days.",
     )
     assert broadened_rating == "Favourable"
+    assert "Age rule skipped" in broadened_reason
 
     # 3. < 50% stale and (total_matches >= 300 or distinct_employers >= 15) -> Competitive
-    comp_rating, _, _, _ = determine_outlook(
+    comp_rating, _, _, _, comp_reason = determine_outlook(
         relevant_count=15,
         total_matches=100,
         distinct_employers=15,
@@ -168,9 +188,10 @@ def test_confidence_tiers_and_outlook_heuristic_order() -> None:
         config=cfg,
     )
     assert comp_rating == "Competitive"
+    assert "distinct_employers=15" in comp_reason
 
     # 4. Otherwise -> Favourable
-    fav_rating, fav_conf, _, _ = determine_outlook(
+    fav_rating, fav_conf, _, _, fav_reason = determine_outlook(
         relevant_count=30,
         total_matches=120,
         distinct_employers=8,
@@ -178,6 +199,7 @@ def test_confidence_tiers_and_outlook_heuristic_order() -> None:
         config=cfg,
     )
     assert (fav_rating, fav_conf) == ("Favourable", "High")
+    assert "Favourable rule fired" in fav_reason
 
     # Verify 21-day boundary in compute_market_analysis
     now = datetime(2026, 12, 25, 0, 0, tzinfo=timezone.utc)
@@ -247,35 +269,118 @@ def test_metric_registry_separate_confidence_n_and_citation_validation() -> None
         ],
         full_descriptions_analysed=12,
     )
+    req = HiringRequest(role="Data Analyst", country="in", location="Bangalore")
     analysis = compute_market_analysis(
         relevant_postings=postings,
         skill_batches=[batch],
         total_matches=150,
         preferred_currency="INR",
+        fallback_role=req.role,
         config=ScoutConfig(),
+        using_saved_data=True,
         now=now,
     )
 
     assert analysis["demand_confidence"] == "High"
     assert analysis["skills_confidence"] == "Medium"
     assert analysis["salary_confidence"] == "Low"
+    assert "Age rule skipped for saved job data" in analysis["outlook_reason"]
+    # < 5 salaries -> no salary band in recommendations
+    assert analysis["recommendations"]["salary_band"] is None
+    assert "< 5 minimum" in analysis["recommendations"]["salary_band_note"]
+    assert analysis["recommendations"]["recommended_title"] == "Data Analyst"
 
     accepted, rejected = validate_insights(
         [
-            NarrativeInsight(text="Python is top skill.", metric_key="skills.top_1"),
-            NarrativeInsight(text="Median pay is X.", metric_key="salary.median"),
+            NarrativeInsight(text="Python appears in 99% of postings.", metric_key="skills.top_1"),
+            NarrativeInsight(text="Verified median pay is INR 1,000,000.", metric_key="salary.median"),
             NarrativeInsight(text="Hallucinated key.", metric_key="fake.metric"),
         ],
-        analysis["metric_registry"],
+        analysis,
+        req,
     )
-    assert rejected == ["fake.metric"]
+    assert rejected == ["skills.top_1 (number mismatch)", "fake.metric"]
     assert len(accepted) == 2
+    # skills.top_1 was replaced by clean code template with exact numbers (12/12, 100.0%)
+    assert accepted[0].metric_key == "skills.top_1"
+    assert "99%" not in accepted[0].text
     assert accepted[0].n == 12
     assert accepted[0].confidence == "Medium"
     assert len(accepted[0].posting_ids) == 12
     assert accepted[1].n == 3
     assert accepted[1].confidence == "Low"
     assert accepted[1].posting_ids == ["jsearch:0", "jsearch:1", "jsearch:2"]
+
+    brief_model = build_market_brief_model(
+        request=req,
+        analysis=analysis,
+        outlook_reason=analysis["outlook_reason"],
+        executive_summary=build_executive_summary(analysis, req),
+        insights=accepted,
+        rejected_keys=rejected,
+        run_notes=RunNotes(postings_analysed=35, full_descriptions_analysed=12),
+        generated_at=now.isoformat(),
+    )
+    md = render_market_brief_markdown(brief_model)
+    assert "## Recommendations" in md
+    assert "based on 12 postings" in md
+    assert "jsearch:0" not in md
+    assert "midpoint ((salary_min + salary_max) / 2" in md
+
+
+def test_top_10_skills_min_2_mentions_and_recommendations_with_5_salaries() -> None:
+    postings = [
+        _posting(
+            str(i),
+            company=f"Co {i}",
+            salary_min=800000 + i * 100000,
+            salary_max=1000000 + i * 100000,
+            salary_period="annual",
+            currency="INR",
+        )
+        for i in range(6)
+    ]
+    # 12 distinct skills with >= 2 mentions + 2 skills with 1 mention
+    many_skills = [f"skill_{k}" for k in range(12)]
+    batch_items = []
+    for idx in range(6):
+        skills_for_job = list(many_skills)
+        if idx == 0:
+            skills_for_job.extend(["one_off_a", "one_off_b"])
+        batch_items.append(PostingSkills(source="jsearch", id=str(idx), skills=skills_for_job))
+
+    batch = SkillBatchResult(
+        batch_index=0,
+        posting_skills=batch_items,
+        full_descriptions_analysed=6,
+    )
+    analysis = compute_market_analysis(
+        relevant_postings=postings,
+        skill_batches=[batch],
+        total_matches=50,
+        preferred_currency="INR",
+        fallback_role="Data Analyst",
+        config=ScoutConfig(),
+    )
+
+    assert len(analysis["top_skills"]) == 10
+    assert all(s["posting_count"] >= 2 for s in analysis["top_skills"])
+    assert analysis["recommendations"]["salary_band"] is not None
+    assert len(analysis["recommendations"]["top_skills"]) == 5
+
+
+def test_role_family_fallback_matching_works_for_any_role() -> None:
+    phrases = ["Data Analyst"]
+    assert matches_role_or_variant("Senior Financial Data Analyst", phrases) is True
+    assert matches_role_or_variant("Business and Data analyst", phrases) is True
+    assert matches_role_or_variant("Analyst, Data", phrases) is True
+    assert matches_role_or_variant("Data Engineer", phrases) is False
+    assert matches_role_or_variant("Financial Analyst", phrases) is False
+    assert matches_role_or_variant("Data Scientist", phrases) is False
+
+    nurse_phrases = ["Registered Nurse"]
+    assert matches_role_or_variant("Senior Registered Nurse - ICU", nurse_phrases) is True
+    assert matches_role_or_variant("Registered Dietitian", nurse_phrases) is False
 
 
 def test_zero_postings_analysis_and_dedupe_preserve_order() -> None:

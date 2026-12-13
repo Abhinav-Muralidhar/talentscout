@@ -502,7 +502,7 @@ def test_one_source_failing_does_not_stop_run(tmp_path: Path) -> None:
     assert final_state["total_matches"] is None
     assert any("AdzunaServerError" in err for err in final_state["errors"])
     assert final_state["market_brief"] is not None
-    assert "Scout analysed 20 relevant posting(s)" in final_state["brief"]
+    assert "Scout analysed 20 relevant Data Analyst posting(s)" in final_state["brief"]
 
 
 def test_both_sources_failing_finishes_cleanly_with_errors(tmp_path: Path) -> None:
@@ -536,7 +536,7 @@ def test_both_sources_failing_finishes_cleanly_with_errors(tmp_path: Path) -> No
     assert any("AdzunaAuthError" in err for err in final_state["errors"])
     assert any("JSearchAuthError" in err for err in final_state["errors"])
     assert final_state["market_brief"] is not None
-    assert "0 relevant posting(s)" in final_state["brief"]
+    assert "No relevant postings were found" in final_state["brief"]
 
 
 def test_llm_failures_and_invalid_tool_calls_never_crash(tmp_path: Path) -> None:

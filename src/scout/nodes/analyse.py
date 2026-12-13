@@ -33,18 +33,25 @@ def make_analyse_node(
             search_plan is not None
             and search_plan.max_days_old > config.initial_max_days_old
         )
+        using_saved_data = bool(state.get("using_saved_data"))
 
         analysis = compute_market_analysis(
             relevant_postings=relevant,
             skill_batches=skill_batches,
             total_matches=state.get("total_matches"),
             preferred_currency=request.currency if request else None,
+            fallback_role=request.role if request else None,
             config=config,
             date_window_broadened=date_window_broadened,
+            using_saved_data=using_saved_data,
             now=clock() if clock is not None else None,
         )
 
         new_assumptions: list[str] = []
+        if using_saved_data:
+            new_assumptions.append(
+                "Skipped Hard-to-fill age rule because job data came from saved probe files."
+            )
         if snippet_excluded > 0:
             new_assumptions.append(
                 f"Excluded {snippet_excluded} snippet-only/short posting(s) from skill extraction; "

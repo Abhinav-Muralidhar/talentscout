@@ -1,4 +1,4 @@
-"""Brief node generating grounded narrative, template fallback, and JSON/MD export."""
+"""Brief node generating LLM insight text, code validation, and JSON/MD export."""
 
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -10,8 +10,9 @@ from langchain_core.runnables import RunnableConfig
 
 from scout.config import ScoutConfig
 from scout.domain.reporting import (
+    build_executive_summary,
     build_market_brief_model,
-    build_template_narrative,
+    build_template_insights,
     dedupe_preserve_order,
     save_market_brief,
     validate_insights,
@@ -32,7 +33,7 @@ def make_brief_node(
     scout_config: ScoutConfig,
     clock: Callable[[], datetime] | None = None,
 ):
-    """Build brief node validating metric citations and writing JSON + Markdown."""
+    """Build brief node validating metric citations/numbers and writing JSON + MD."""
 
     def brief_node(
         state: GraphState,
@@ -55,11 +56,7 @@ def make_brief_node(
             "relevant_count": analysis["relevant_count"],
             "total_matches": analysis["total_matches"],
             "outlook_label": analysis["outlook_label"],
-            "outlook_is_default": analysis["outlook_is_default"],
-            "outlook_proxy_disclaimer": analysis["outlook_proxy_disclaimer"],
-            "demand_confidence": analysis["demand_confidence"],
-            "skills_confidence": analysis["skills_confidence"],
-            "salary_confidence": analysis["salary_confidence"],
+            "outlook_reason": analysis["outlook_reason"],
             "top_skills": analysis["top_skills"][:5],
             "top_employers": analysis["top_employers"][:5],
             "recency": analysis["recency"],
@@ -69,37 +66,50 @@ def make_brief_node(
                     "value": v["value"],
                     "n": v["n"],
                     "confidence": v["confidence"],
+                    "allowed_numbers": v.get("allowed_numbers", []),
                 }
                 for k, v in metric_registry.items()
             },
         }
         prompt = (
-            "Write a concise market brief narrative using ONLY the provided METRICS_JSON.\n"
+            "Write up to 5 concise market insights covering demand, pay, skills, "
+            "employers, and recency (only for categories present in metric_registry).\n"
             "Rules:\n"
-            "- outlook_reason: exactly one line explaining the pre-computed outlook_rating.\n"
-            "- Every insight must cite a metric_key present in metric_registry.\n"
-            "- Never invent numbers, percentages, or salary estimates.\n"
-            "- If relevant_count is 0 or < 10, state clearly that sample size is zero or very low.\n"
+            "- Every insight must cite a metric_key from metric_registry.\n"
+            "- Any number in your insight text must exactly match allowed_numbers for that metric_key.\n"
+            "- Never invent numbers, percentages, or claims about talent supply.\n"
             f"METRICS_JSON: {json.dumps(prompt_metrics, ensure_ascii=False)}"
         )
 
         new_errors: list[str] = []
         new_models: list[str] = []
-        try:
-            structured_llm = llm.with_structured_output(NarrativeDraft)
-            narrative: NarrativeDraft = structured_llm.invoke(prompt)
-            used_model = (
-                getattr(llm, "last_model_used", None)
-                or getattr(llm, "model_name", None)
-                or "unknown"
-            )
-            new_models.append(str(used_model))
-        except Exception as exc:
-            new_errors.append(f"brief LLM failure: {type(exc).__name__}: {exc}")
-            new_models.append("template")
-            narrative = build_template_narrative(analysis, request)
+        rejected_keys: list[str] = []
 
-        insights, rejected_keys = validate_insights(narrative.insights, metric_registry)
+        if not metric_registry:
+            insights = []
+        else:
+            try:
+                structured_llm = llm.with_structured_output(NarrativeDraft)
+                narrative: NarrativeDraft = structured_llm.invoke(prompt)
+                used_model = (
+                    getattr(llm, "last_model_used", None)
+                    or getattr(llm, "model_name", None)
+                    or "unknown"
+                )
+                new_models.append(str(used_model))
+                insights, rejected_keys = validate_insights(
+                    narrative.insights,
+                    analysis,
+                    request,
+                )
+            except Exception as exc:
+                new_errors.append(f"brief LLM failure: {type(exc).__name__}: {exc}")
+                new_models.append("template")
+                insights = build_template_insights(analysis, request)
+
+        executive_summary = build_executive_summary(analysis, request)
+        outlook_reason = str(analysis["outlook_reason"])
+
         all_models = dedupe_preserve_order(
             [*(state.get("models_used") or []), *new_models]
         )
@@ -124,7 +134,8 @@ def make_brief_node(
         brief_model = build_market_brief_model(
             request=request,
             analysis=analysis,
-            narrative=narrative,
+            outlook_reason=outlook_reason,
+            executive_summary=executive_summary,
             insights=insights,
             rejected_keys=rejected_keys,
             run_notes=run_notes,
@@ -139,7 +150,7 @@ def make_brief_node(
         return {
             "market_brief": brief_model,
             "output_paths": output_paths,
-            "brief": narrative.executive_summary,
+            "brief": executive_summary,
             "models_used": new_models,
             "errors": new_errors,
             "audit_log": [
