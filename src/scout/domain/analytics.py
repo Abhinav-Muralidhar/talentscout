@@ -246,10 +246,16 @@ def compute_salary_stats(
         candidates.append((posting.currency.upper(), midpoint, f"{posting.source}:{posting.id}"))
 
     if not candidates:
+        req_cur = (
+            preferred_currency.strip().upper()
+            if preferred_currency and preferred_currency.strip()
+            else None
+        )
         return (
             SalaryStats(
                 sample_size=0,
                 disclosure_share_pct=0.0,
+                requested_currency=req_cur,
                 methodology=SALARY_MEDIAN_METHODOLOGY,
                 excluded_predicted=excluded_predicted,
                 excluded_non_positive=excluded_non_positive,
@@ -282,10 +288,16 @@ def compute_salary_stats(
     sample_size = len(sorted_vals)
     disclosure_share = round((sample_size / len(postings)) * 100.0, 1) if postings else 0.0
 
+    req_cur = (
+        preferred_currency.strip().upper()
+        if preferred_currency and preferred_currency.strip()
+        else None
+    )
     stats = SalaryStats(
         sample_size=sample_size,
         disclosure_share_pct=disclosure_share,
         currency=selected_currency,
+        requested_currency=req_cur,
         period="annual",
         median=round(float(statistics.median(sorted_vals)), 2),
         p25=round(_linear_percentile(sorted_vals, 0.25), 2),

@@ -352,6 +352,8 @@ def _default_assess(prompt_text: str) -> AssessmentOutput:
             "data engineer",
             "data scientist",
             "software engineer",
+            "java developer",
+            "python developer",
             "product manager",
             "business analyst",
             "analytics engineer",
@@ -379,8 +381,50 @@ def _default_assess(prompt_text: str) -> AssessmentOutput:
         )
         if role_match:
             candidate_role = role_match.group(1).strip(" .,:;")
-            if candidate_role.lower() not in {"jobs", "job", "roles", "someone", "help"}:
+            if candidate_role.lower() not in {
+                "jobs",
+                "job",
+                "roles",
+                "someone",
+                "help",
+                "remote",
+                "hybrid",
+                "on-site",
+                "onsite",
+            }:
                 role = candidate_role
+
+    seniority: str | None = None
+    for pattern, label in (
+        (r"\b(senior|sr\.?)\b", "Senior"),
+        (r"\b(junior|jr\.?)\b", "Junior"),
+        (r"\b(intern|internship)\b", "Intern"),
+        (r"\b(entry(?:-level)?)\b", "Entry"),
+        (r"\b(mid(?:-level)?|intermediate)\b", "Mid"),
+        (r"\b(lead)\b", "Lead"),
+        (r"\b(staff)\b", "Staff"),
+        (r"\b(principal)\b", "Principal"),
+    ):
+        if re.search(pattern, combined_lower):
+            seniority = label
+            break
+
+    work_mode: str | None = None
+    if re.search(r"\b(remote|wfh|work from home)\b", combined_lower):
+        work_mode = "remote"
+    elif re.search(r"\bhybrid\b", combined_lower):
+        work_mode = "hybrid"
+    elif re.search(r"\b(on-site|onsite|on site)\b", combined_lower):
+        work_mode = "on-site"
+
+    currency: str | None = None
+    cur_match = re.search(
+        r"\b(USD|INR|GBP|EUR|CAD|AUD|SGD|CHF|BRL|MXN|NZD|PLN|ZAR)\b",
+        combined,
+        re.IGNORECASE,
+    )
+    if cur_match:
+        currency = cur_match.group(1).upper()
 
     location: str | None = None
     country: str | None = None
@@ -400,8 +444,19 @@ def _default_assess(prompt_text: str) -> AssessmentOutput:
     if location is None:
         in_match = re.search(r"\bin\s+([A-Za-z][A-Za-z .]{1,35})", combined)
         if in_match:
-            location = in_match.group(1).strip(" .,:;")
-            location_scope = "city"
+            candidate_loc = in_match.group(1).strip(" .,:;")
+            if candidate_loc.lower() not in {
+                "remote",
+                "hybrid",
+                "on-site",
+                "onsite",
+                "usd",
+                "inr",
+                "gbp",
+                "eur",
+            }:
+                location = candidate_loc
+                location_scope = "city"
 
     if country is None:
         code_match = re.search(r"\bcountry\s*[:=]\s*([a-z]{2})\b", combined_lower)
@@ -413,6 +468,9 @@ def _default_assess(prompt_text: str) -> AssessmentOutput:
         country=country,
         location=location,
         location_scope=location_scope,  # type: ignore[arg-type]
+        seniority=seniority,
+        work_mode=work_mode,
+        currency=currency,
         needs_clarification=False,
         questions=[],
         assumptions=[],
@@ -455,35 +513,32 @@ def _default_tool_calls(prompt_text: str) -> AIMessage:
 
 
 def _default_relevance(prompt_text: str) -> TitleRelevanceBatch:
+    from scout.nodes.filter import is_seniority_compatible, matches_role_or_variant
+
     role_match = re.search(r"TARGET_ROLE:\s*(.+)", prompt_text)
     target_role = (role_match.group(1) if role_match else "").strip()
-    seniority_words = {
-        "junior",
-        "jr",
-        "senior",
-        "sr",
-        "lead",
-        "principal",
-        "staff",
-        "associate",
-        "intern",
-        "internship",
-    }
-    raw_tokens = re.findall(r"[a-z0-9]+", target_role.lower())
-    core_tokens = [t for t in raw_tokens if t not in seniority_words] or raw_tokens
+    sen_match = re.search(r"SENIORITY:\s*(.+)", prompt_text)
+    sen_raw = (sen_match.group(1) if sen_match else "").strip()
+    requested_seniority = None if not sen_raw or sen_raw.lower() == "any" else sen_raw
 
     items_match = re.search(r"TITLES_JSON:\s*(\[.*\])", prompt_text, re.DOTALL)
     items = json.loads(items_match.group(1)) if items_match else []
 
     decisions: list[TitleRelevanceDecision] = []
     for idx, item in enumerate(items, start=1):
-        title_tokens = set(re.findall(r"[a-z0-9]+", str(item.get("title") or "").lower()))
-        is_rel = all(tok in title_tokens for tok in core_tokens) if core_tokens else True
+        title = str(item.get("title") or "")
+        if target_role:
+            is_rel = matches_role_or_variant(
+                title, [target_role], seniority=requested_seniority
+            )
+        else:
+            is_rel = is_seniority_compatible(title, requested_seniority)
+        reason = "same role family" if is_rel else "outside role family or seniority"
         decisions.append(
             TitleRelevanceDecision(
                 key=str(item.get("key") or f"p{idx}"),
                 relevant=is_rel,
-                reason="same role family" if is_rel else "outside role family",
+                reason=reason,
             )
         )
     return TitleRelevanceBatch(decisions=decisions)

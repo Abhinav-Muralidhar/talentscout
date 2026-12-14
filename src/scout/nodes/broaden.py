@@ -1,8 +1,10 @@
 """Broaden node expanding search window/titles first, then location within country."""
 
+import re
 from typing import Any
 
 from scout.config import ScoutConfig
+from scout.nodes.filter import _SENIORITY_WORDS
 from scout.schemas import BroadenSuggestions, SearchPlan
 from scout.services.llm import ScoutLLM, read_llm_call_metadata
 from scout.state import GraphState
@@ -28,6 +30,15 @@ _COUNTRY_DISPLAY_NAME: dict[str, str] = {
     "us": "United States",
     "za": "South Africa",
 }
+
+
+def _strip_seniority_tokens(phrase: str) -> str:
+    tokens = [
+        tok
+        for tok in re.findall(r"[A-Za-z0-9+#.-]+", phrase.strip())
+        if tok.lower().strip(".-") not in _SENIORITY_WORDS
+    ]
+    return " ".join(tokens).strip()
 
 
 def _dedupe_variants(variants: list[str], primary_role: str) -> list[str]:
@@ -81,12 +92,17 @@ def make_broaden_node(llm: ScoutLLM, config: ScoutConfig):
             )
 
         if next_attempt == 1:
+            base_role = _strip_seniority_tokens(request.role) or request.role
             raw_variants = (
                 suggestions.title_variants
                 if suggestions and suggestions.title_variants
-                else [f"Senior {request.role}", f"Business {request.role}"]
+                else [base_role, f"Business {base_role}"]
             )
-            title_variants = _dedupe_variants(raw_variants, request.role)
+            cleaned_variants = [
+                _strip_seniority_tokens(variant) or variant
+                for variant in raw_variants
+            ]
+            title_variants = _dedupe_variants(cleaned_variants, base_role)
             updated_plan = SearchPlan(
                 title_variants=title_variants,
                 country=current_plan.country,
@@ -96,13 +112,26 @@ def make_broaden_node(llm: ScoutLLM, config: ScoutConfig):
                 target_count=current_plan.target_count,
                 stage="broaden_days_titles",
             )
-            new_assumptions.append(
-                f"Broadened search (attempt 1): max_days_old={updated_plan.max_days_old} "
-                f"and title_variants={updated_plan.title_variants}."
+            initial_query = current_plan.title_variants[0]
+            dropped_seniority = bool(request.seniority) or (
+                _strip_seniority_tokens(initial_query).lower() != initial_query.lower()
             )
+            if dropped_seniority:
+                sen_label = request.seniority or "stated level"
+                new_assumptions.append(
+                    f"Broadened search (attempt 1): dropped seniority {sen_label!r} from query, "
+                    f"set max_days_old={updated_plan.max_days_old} "
+                    f"and title_variants={updated_plan.title_variants}."
+                )
+            else:
+                new_assumptions.append(
+                    f"Broadened search (attempt 1): max_days_old={updated_plan.max_days_old} "
+                    f"and title_variants={updated_plan.title_variants}."
+                )
             audit_entry = (
                 f"broaden: attempt 1 set max_days_old={updated_plan.max_days_old}, "
                 f"variants={updated_plan.title_variants}"
+                + (f" (dropped seniority={request.seniority!r})" if dropped_seniority else "")
             )
         else:
             fallback_location = _COUNTRY_DISPLAY_NAME.get(

@@ -1,5 +1,6 @@
 """Request assessment node with generic-title, state-scope, and no-repeat guards."""
 
+import json
 import re
 from typing import Any
 
@@ -9,7 +10,24 @@ from scout.services.llm import ScoutLLM, read_llm_call_metadata
 from scout.state import GraphState
 
 _UNUSABLE_VALUES: frozenset[str] = frozenset(
-    {"", "unknown", "unspecified", "none", "n/a", "na", "anywhere", "any", "?"}
+    {
+        "",
+        "unknown",
+        "unspecified",
+        "none",
+        "n/a",
+        "na",
+        "anywhere",
+        "any",
+        "?",
+        "remote",
+        "hybrid",
+        "on-site",
+        "onsite",
+        "on site",
+        "work from home",
+        "wfh",
+    }
 )
 GENERIC_BASE_TITLES: frozenset[str] = frozenset(
     {
@@ -28,6 +46,34 @@ GENERIC_BASE_TITLES: frozenset[str] = frozenset(
 _SENIORITY_PREFIXES: frozenset[str] = frozenset(
     {"junior", "jr", "senior", "sr", "lead", "principal", "staff", "associate"}
 )
+_SENIORITY_ALIASES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "intern": ("Intern", ("intern", "internship")),
+    "internship": ("Intern", ("intern", "internship")),
+    "entry": ("Entry", ("entry", "entry-level", "entry level", "graduate", "trainee")),
+    "entry-level": ("Entry", ("entry", "entry-level", "entry level")),
+    "entry level": ("Entry", ("entry", "entry-level", "entry level")),
+    "junior": ("Junior", ("junior", "jr")),
+    "jr": ("Junior", ("junior", "jr")),
+    "mid": ("Mid", ("mid", "mid-level", "mid level", "intermediate")),
+    "mid-level": ("Mid", ("mid", "mid-level", "mid level", "intermediate")),
+    "mid level": ("Mid", ("mid", "mid-level", "mid level", "intermediate")),
+    "intermediate": ("Mid", ("mid", "mid-level", "mid level", "intermediate")),
+    "associate": ("Associate", ("associate",)),
+    "senior": ("Senior", ("senior", "sr")),
+    "sr": ("Senior", ("senior", "sr")),
+    "lead": ("Lead", ("lead",)),
+    "staff": ("Staff", ("staff",)),
+    "principal": ("Principal", ("principal",)),
+}
+_WORK_MODE_ALIASES: dict[str, str] = {
+    "remote": "remote",
+    "wfh": "remote",
+    "work from home": "remote",
+    "hybrid": "hybrid",
+    "on-site": "on-site",
+    "onsite": "on-site",
+    "on site": "on-site",
+}
 _GENERIC_TITLE_OPTIONS: dict[str, str] = {
     "engineer": "software, civil, mechanical, electrical, or data",
     "manager": "engineering, product, project, operations, or sales",
@@ -77,6 +123,39 @@ def _clean_country(value: str | None) -> str | None:
     return None
 
 
+def _clean_seniority(value: str | None, user_text: str) -> str | None:
+    """Keep seniority only when explicitly evidenced in what the user wrote."""
+    if not value:
+        return None
+    key = " ".join(value.strip().lower().split())
+    if not key:
+        return None
+    canonical, markers = _SENIORITY_ALIASES.get(key, (value.strip(), (key,)))
+    user_tokens = set(re.findall(r"[a-z0-9]+", user_text.lower()))
+    user_lower = user_text.lower()
+    evidenced = any(
+        (marker in user_tokens) if " " not in marker and "-" not in marker else (marker in user_lower)
+        for marker in markers
+    )
+    return canonical if evidenced else None
+
+
+def _clean_work_mode(value: str | None) -> str | None:
+    if not value:
+        return None
+    cleaned = " ".join(value.strip().lower().split())
+    return _WORK_MODE_ALIASES.get(cleaned)
+
+
+def _clean_currency(value: str | None) -> str | None:
+    if not value:
+        return None
+    cleaned = value.strip().upper()
+    if re.fullmatch(r"[A-Z]{3}", cleaned):
+        return cleaned
+    return None
+
+
 def _format_qa_history(qa_history: list[ClarificationTurn]) -> str:
     if not qa_history:
         return "None"
@@ -104,10 +183,10 @@ def _asked_topics(qa_history: list[ClarificationTurn]) -> tuple[set[str], set[st
                 topics.add("role")
             if any(w in norm for w in ("whole state", "statewide", "specific city")):
                 topics.add("state_scope")
-            if "country" in norm:
-                topics.add("country")
             if any(w in norm for w in ("which city", "location", "where")):
                 topics.add("location")
+            elif "country" in norm:
+                topics.add("country")
     return topics, asked_texts
 
 
@@ -118,8 +197,14 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
         raw_request = state.get("raw_request") or ""
         qa_history = list(state.get("qa_history") or [])
         clarify_rounds = state.get("clarify_rounds") or 0
+        prior_fields = dict(state.get("resolved_fields") or {})
         asked_topics, asked_texts = _asked_topics(qa_history)
 
+        prior_line = (
+            f"previously_resolved: {json.dumps(prior_fields)}\n"
+            if prior_fields
+            else ""
+        )
         prompt = (
             "Extract HiringRequest fields (role, country as ISO 2-letter code, "
             "location, location_scope as city/state/country, seniority, work_mode, currency) "
@@ -130,9 +215,14 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
             "- If location is a state/province (location_scope='state'), ask whether the user means "
             "statewide or a specific city.\n"
             "- If country is missing and cannot be inferred unambiguously from location, ask for country.\n"
+            "- Treat work modes (remote, hybrid, on-site) as work_mode, NEVER as location. "
+            "If no city, state, or country was provided (e.g. 'Senior Java Developer, remote'), leave location empty and ask for location.\n"
+            "- Extract seniority ONLY if explicitly written by the user; never assume or guess seniority.\n"
+            "- Preserve any role, location, country, seniority, work_mode, or currency already resolved in raw_request or previously_resolved unless clarified otherwise.\n"
             "- Infer country when unambiguous (e.g. Bangalore -> in, Texas -> us); do not ask if clear.\n"
             "- Never re-ask a topic already covered in qa_history.\n"
             f"raw_request: {raw_request}\n"
+            f"{prior_line}"
             f"qa_history:\n{_format_qa_history(qa_history)}"
         )
 
@@ -150,10 +240,60 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
                 "audit_log": ["assess: LLM failure; ending run"],
             }
 
-        role = _clean_text(assessment.role)
-        location = _clean_text(assessment.location)
-        country = _clean_country(assessment.country)
-        location_scope = assessment.location_scope
+        role_new = _clean_text(assessment.role)
+        location_new = _clean_text(assessment.location)
+        country_new = _clean_country(assessment.country)
+        scope_new = assessment.location_scope
+        user_text = " ".join([raw_request, *(t.answer for t in qa_history)])
+        seniority_new = _clean_seniority(assessment.seniority, user_text)
+        work_mode_new = _clean_work_mode(assessment.work_mode)
+        currency_new = _clean_currency(assessment.currency)
+
+        prior_role = _clean_text(prior_fields.get("role"))
+        if prior_role and not is_generic_title(prior_role) and "role" not in asked_topics:
+            role = prior_role
+        else:
+            role = role_new or prior_role
+
+        prior_location = _clean_text(prior_fields.get("location"))
+        if (
+            prior_location
+            and "location" not in asked_topics
+            and "state_scope" not in asked_topics
+        ):
+            location = prior_location
+        else:
+            location = location_new or prior_location
+
+        if location_new and location == location_new and scope_new is not None:
+            location_scope = scope_new
+        elif prior_location and location == prior_location and prior_fields.get("location_scope") is not None:
+            location_scope = prior_fields.get("location_scope")
+        else:
+            location_scope = scope_new if scope_new is not None else prior_fields.get("location_scope")
+
+        prior_country = _clean_country(prior_fields.get("country"))
+        country = country_new or prior_country
+
+        prior_seniority = _clean_seniority(prior_fields.get("seniority"), user_text)
+        seniority = seniority_new or prior_seniority
+
+        prior_work_mode = _clean_work_mode(prior_fields.get("work_mode"))
+        work_mode = work_mode_new or prior_work_mode
+
+        prior_currency = _clean_currency(prior_fields.get("currency"))
+        currency = currency_new or prior_currency
+
+        resolved_fields = {
+            "role": role,
+            "location": location,
+            "location_scope": location_scope,
+            "country": country,
+            "seniority": seniority,
+            "work_mode": work_mode,
+            "currency": currency,
+        }
+
         assumptions = list(assessment.assumptions)
         if fallback_note:
             assumptions.append(fallback_note)
@@ -195,6 +335,7 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
         questions = candidate_questions[:3]
         if questions and clarify_rounds < config.max_clarify_rounds:
             return {
+                "resolved_fields": resolved_fields,
                 "questions": questions,
                 "assumptions": assumptions,
                 "models_used": model_updates,
@@ -210,6 +351,7 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
                 "is still missing or unusable."
             )
             return {
+                "resolved_fields": resolved_fields,
                 "questions": [],
                 "assumptions": assumptions,
                 "models_used": model_updates,
@@ -239,12 +381,13 @@ def make_assess_node(llm: ScoutLLM, config: ScoutConfig):
             country=country,
             location=location,
             location_scope=location_scope,
-            seniority=assessment.seniority,
-            work_mode=assessment.work_mode,
-            currency=assessment.currency,
+            seniority=seniority,
+            work_mode=work_mode,
+            currency=currency,
         )
         return {
             "request": request,
+            "resolved_fields": resolved_fields,
             "questions": [],
             "assumptions": assumptions,
             "models_used": model_updates,

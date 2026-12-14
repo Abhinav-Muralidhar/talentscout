@@ -323,9 +323,9 @@ def test_vague_answer_twice_proceeds_with_assumptions_when_usable(tmp_path: Path
 
 def test_vague_answer_twice_ends_when_role_or_location_unusable() -> None:
     responses = [
-        AssessmentOutput(role=None, location="Bengaluru", country="in"),
         AssessmentOutput(role=None, location=None, country=None),
-        AssessmentOutput(role=None, location=None, country=None),
+        AssessmentOutput(role=None, location="Gotham", location_scope="city", country=None),
+        AssessmentOutput(role=None, location="", country=None),
     ]
     idx = 0
 
@@ -341,14 +341,15 @@ def test_vague_answer_twice_ends_when_role_or_location_unusable() -> None:
     )
     thread_cfg = new_thread_config("vague-unusable")
 
-    graph.invoke({"raw_request": "help me hire in Bengaluru"}, config=thread_cfg)
+    graph.invoke({"raw_request": "help me hire"}, config=thread_cfg)
     assert len(graph.get_state(thread_cfg).interrupts) == 1
 
-    graph.invoke(Command(resume="someone good"), config=thread_cfg)
+    graph.invoke(Command(resume="someone good in Gotham"), config=thread_cfg)
     assert len(graph.get_state(thread_cfg).interrupts) == 1
 
     final_state = graph.invoke(Command(resume="anywhere"), config=thread_cfg)
     assert final_state["clarify_rounds"] == 2
+    assert final_state["resolved_fields"]["location"] == "Gotham"
     assert final_state["request"] is None
     assert "still missing or unusable" in final_state["stop_reason"]
     assert final_state["brief"].startswith("Stopping after clarification")
@@ -912,4 +913,342 @@ def test_groq_fallback_records_exact_step_and_error_type_only(tmp_path: Path) ->
         "gemini-3.5-flash-lite",
         "openai/gpt-oss-120b",
     ]
+
+
+def test_senior_java_developer_remote_asks_location_then_runs_with_seniority_and_remote(
+    tmp_path: Path,
+) -> None:
+    adzuna_requests: list[httpx.Request] = []
+    jsearch_requests: list[httpx.Request] = []
+
+    az_titles = (
+        ["Senior Java Developer"] * 8
+        + ["Java Developer"] * 4
+        + ["Junior Java Developer"] * 2
+        + ["Java Developer Intern"]
+    )
+    js_titles = ["Senior Java Developer"] * 8 + ["Junior Java Developer"] * 2
+
+    def source_factory() -> RunSources:
+        def az_handler(req: httpx.Request) -> httpx.Response:
+            adzuna_requests.append(req)
+            results = [
+                {
+                    "id": f"az_{i}",
+                    "title": title,
+                    "company": {"display_name": f"AzCo {i}"},
+                    "location": {"display_name": "Bengaluru"},
+                    "description": "Java backend services and SQL.",
+                    "redirect_url": f"https://adzuna.in/az_{i}",
+                    "created": "2026-12-05T00:00:00Z",
+                    "salary_min": 1400000,
+                    "salary_max": 1800000,
+                    "salary_is_predicted": "0",
+                }
+                for i, title in enumerate(az_titles)
+            ]
+            return httpx.Response(200, json={"count": 120, "results": results})
+
+        def js_handler(req: httpx.Request) -> httpx.Response:
+            jsearch_requests.append(req)
+            if "cursor" in req.url.params:
+                return httpx.Response(200, json={"status": "OK", "data": {"jobs": []}})
+            results = [
+                {
+                    "job_id": f"js_{i}",
+                    "job_title": title,
+                    "employer_name": f"JsCo {i}",
+                    "job_publisher": "LinkedIn",
+                    "job_location": "Bengaluru, Karnataka",
+                    "job_description": "Full Java Spring Boot PostgreSQL microservices " * 15,
+                    "job_apply_link": f"https://example.com/js_{i}",
+                    "job_posted_at_datetime_utc": "2026-12-05T00:00:00Z",
+                }
+                for i, title in enumerate(js_titles)
+            ]
+            return httpx.Response(200, json={"status": "OK", "data": {"jobs": results}})
+
+        cfg = ScoutConfig(
+            max_api_calls=3,
+            adzuna_max_calls_per_run=3,
+            jsearch_max_pages_per_search=1,
+            jsearch_max_credits_per_run=5,
+        )
+        return RunSources(
+            adzuna=AdzunaClient("id", "key", config=cfg, transport=httpx.MockTransport(az_handler)),
+            jsearch=JSearchClient("jkey", config=cfg, transport=httpx.MockTransport(js_handler)),
+        )
+
+    graph = build_graph(
+        llm=FakeScoutLLM(),
+        source_factory=source_factory,
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
+    thread_cfg = new_thread_config("senior-remote-1")
+
+    paused = graph.invoke(
+        {"raw_request": "Senior Java Developer, remote"},
+        config=thread_cfg,
+    )
+    assert "__interrupt__" in paused
+    questions = paused["__interrupt__"][0].value["questions"]
+    assert any("location" in q.lower() or "city" in q.lower() for q in questions)
+
+    res = graph.invoke(Command(resume="Bangalore"), config=thread_cfg)
+    assert res["request"].role == "Java Developer"
+    assert res["request"].seniority == "Senior"
+    assert res["request"].work_mode == "remote"
+    assert res["request"].location == "Bangalore"
+
+    # Search tool validation accepted the seniority query directly without fallback notes
+    assumptions = res["market_brief"].run_notes.assumptions
+    assert not any("search tool validation:" in a for a in assumptions)
+    assert not any("search tool fallback:" in a for a in assumptions)
+
+    # Both Adzuna and JSearch received "Senior" in the first query, and JSearch received work_from_home=true
+    assert "Senior" in adzuna_requests[0].url.params["what"]
+    assert "Senior" in jsearch_requests[0].url.params["query"]
+    assert jsearch_requests[0].url.params["work_from_home"] == "true"
+
+    # Junior and Intern postings rejected; Senior and unstated "Java Developer" kept (12 Adzuna + 8 JSearch = 20)
+    kept_titles = {p.title for p in res["relevant_postings"]}
+    assert "Senior Java Developer" in kept_titles
+    assert "Java Developer" in kept_titles
+    assert "Junior Java Developer" not in kept_titles
+    assert "Java Developer Intern" not in kept_titles
+    assert len(res["relevant_postings"]) == 20
+
+    # Brief & assumptions state Adzuna remote caveat (total & salaries may include on-site roles)
+    assert any("Adzuna has no remote filter" in a for a in assumptions)
+    md_text = Path(res["output_paths"]["markdown"]).read_text(encoding="utf-8")
+    assert "Adzuna has no remote filter" in md_text
+    assert "on-site roles" in md_text
+
+
+def test_seniority_dropped_on_broaden_and_never_assumed_when_unstated(
+    tmp_path: Path,
+) -> None:
+    # 1. Even if LLM hallucinates seniority when user never stated one, assess drops it to None
+    base_fake = FakeScoutLLM()
+    hallucinating_llm = FakeScoutLLM(
+        assess_fn=lambda _: AssessmentOutput(
+            role="Data Analyst",
+            country="in",
+            location="Bangalore",
+            location_scope="city",
+            seniority="Mid",
+        )
+    )
+    assess_graph = build_graph(
+        llm=hallucinating_llm,
+        source_factory=lambda: RunSources(
+            adzuna=AdzunaClient(
+                "id",
+                "key",
+                config=ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3),
+                transport=httpx.MockTransport(
+                    lambda _: httpx.Response(
+                        200, json={"count": 50, "results": _make_adzuna_results("az", 20)}
+                    )
+                ),
+            ),
+            jsearch=JSearchClient(
+                "jkey",
+                config=ScoutConfig(max_api_calls=3, jsearch_max_credits_per_run=5),
+                transport=httpx.MockTransport(
+                    lambda _: httpx.Response(200, json={"status": "OK", "data": {"jobs": []}})
+                ),
+            ),
+        ),
+        config=ScoutConfig(output_dir=tmp_path / "out_unstated"),
+    )
+    unstated_res = assess_graph.invoke(
+        {"raw_request": "Data Analyst, Bangalore"},
+        config=new_thread_config("never-assume-seniority"),
+    )
+    assert unstated_res["request"].seniority is None
+    assert unstated_res["search_plan"].title_variants == ["Data Analyst"]
+
+    # 2. When Senior Java Developer returns < 20 on attempt 1, broaden drops Senior from queries & records it
+    adzuna_queries: list[str] = []
+    jsearch_queries: list[str] = []
+
+    def broaden_sources() -> RunSources:
+        def az_handler(req: httpx.Request) -> httpx.Response:
+            adzuna_queries.append(req.url.params["what"])
+            if len(adzuna_queries) == 1:
+                return httpx.Response(
+                    200,
+                    json={"count": 10, "results": _make_adzuna_results("b1", 2, title="Senior Java Developer")},
+                )
+            return httpx.Response(
+                200,
+                json={"count": 50, "results": _make_adzuna_results("b2", 20, title="Java Developer")},
+            )
+
+        def js_handler(req: httpx.Request) -> httpx.Response:
+            jsearch_queries.append(req.url.params["query"])
+            return httpx.Response(200, json={"status": "OK", "data": {"jobs": []}})
+
+        cfg = ScoutConfig(
+            max_api_calls=3,
+            adzuna_max_calls_per_run=3,
+            jsearch_max_pages_per_search=1,
+            jsearch_max_credits_per_run=5,
+        )
+        return RunSources(
+            adzuna=AdzunaClient("id", "key", config=cfg, transport=httpx.MockTransport(az_handler)),
+            jsearch=JSearchClient("jkey", config=cfg, transport=httpx.MockTransport(js_handler)),
+        )
+
+    broaden_graph = build_graph(
+        llm=base_fake,
+        source_factory=broaden_sources,
+        config=ScoutConfig(output_dir=tmp_path / "out_broaden"),
+    )
+    broadened_res = broaden_graph.invoke(
+        {"raw_request": "Senior Java Developer, Bangalore"},
+        config=new_thread_config("broaden-drops-seniority"),
+    )
+
+    assert len(adzuna_queries) == 2
+    assert "Senior" in adzuna_queries[0]
+    assert "Senior" in jsearch_queries[0]
+    assert "Senior" not in adzuna_queries[1]
+    assert "Senior" not in jsearch_queries[1]
+    assert any(
+        "dropped seniority" in a.lower()
+        for a in broadened_res["market_brief"].run_notes.assumptions
+    )
+
+
+def test_hybrid_and_onsite_do_not_filter_and_record_limitation(tmp_path: Path) -> None:
+    for idx, mode_text in enumerate(("hybrid", "on-site")):
+        seen_js_requests: list[httpx.Request] = []
+
+        def source_factory() -> RunSources:
+            def az_handler(_: httpx.Request) -> httpx.Response:
+                return httpx.Response(
+                    200,
+                    json={"count": 40, "results": _make_adzuna_results("az", 20)},
+                )
+
+            def js_handler(req: httpx.Request) -> httpx.Response:
+                seen_js_requests.append(req)
+                return httpx.Response(200, json={"status": "OK", "data": {"jobs": []}})
+
+            cfg = ScoutConfig(
+                max_api_calls=3,
+                adzuna_max_calls_per_run=3,
+                jsearch_max_pages_per_search=1,
+                jsearch_max_credits_per_run=5,
+            )
+            return RunSources(
+                adzuna=AdzunaClient("id", "key", config=cfg, transport=httpx.MockTransport(az_handler)),
+                jsearch=JSearchClient("jkey", config=cfg, transport=httpx.MockTransport(js_handler)),
+            )
+
+        graph = build_graph(
+            llm=FakeScoutLLM(),
+            source_factory=source_factory,
+            config=ScoutConfig(output_dir=tmp_path / f"outputs_{idx}"),
+        )
+        res = graph.invoke(
+            {"raw_request": f"Data Analyst, Bangalore, {mode_text}"},
+            config=new_thread_config(f"mode-{mode_text}"),
+        )
+        assert res["request"].work_mode == mode_text
+        assert "work_from_home" not in seen_js_requests[0].url.params
+        assert any(
+            mode_text in a and "no filtering" in a.lower()
+            for a in res["market_brief"].run_notes.assumptions
+        )
+        md_text = Path(res["output_paths"]["markdown"]).read_text(encoding="utf-8")
+        assert f"**Work mode:** {mode_text}" in md_text
+
+
+def test_assess_preserves_role_seniority_work_mode_when_round2_returns_empty_role(
+    tmp_path: Path,
+) -> None:
+    assess_prompts: list[str] = []
+    base_fake = FakeScoutLLM()
+
+    def scripted_assess(prompt: str) -> AssessmentOutput:
+        assess_prompts.append(prompt)
+        if len(assess_prompts) == 1:
+            return AssessmentOutput(
+                role="Java Developer",
+                seniority="Senior",
+                work_mode="remote",
+                location=None,
+                country=None,
+            )
+        # Round 2 simulates an LLM returning an empty role and dropping seniority/work_mode
+        return AssessmentOutput(
+            role="",
+            country="in",
+            location="Bangalore",
+            location_scope="city",
+            seniority=None,
+            work_mode=None,
+        )
+
+    llm = FakeScoutLLM(assess_fn=scripted_assess)
+    graph = build_graph(
+        llm=llm,
+        source_factory=lambda: RunSources(
+            adzuna=AdzunaClient(
+                "id",
+                "key",
+                config=ScoutConfig(max_api_calls=3, adzuna_max_calls_per_run=3),
+                transport=httpx.MockTransport(
+                    lambda _: httpx.Response(
+                        200,
+                        json={
+                            "count": 40,
+                            "results": _make_adzuna_results(
+                                "az", 20, title="Senior Java Developer"
+                            ),
+                        },
+                    )
+                ),
+            ),
+            jsearch=JSearchClient(
+                "jkey",
+                config=ScoutConfig(max_api_calls=3, jsearch_max_credits_per_run=5),
+                transport=httpx.MockTransport(
+                    lambda _: httpx.Response(
+                        200, json={"status": "OK", "data": {"jobs": []}}
+                    )
+                ),
+            ),
+        ),
+        config=ScoutConfig(output_dir=tmp_path / "outputs"),
+    )
+    cfg = new_thread_config("round2-empty-role")
+
+    paused = graph.invoke({"raw_request": "Senior Java Developer, remote"}, config=cfg)
+    assert "__interrupt__" in paused
+    assert paused["__interrupt__"][0].value["questions"] == [
+        "Which city, state, or country should we search in?"
+    ]
+
+    res = graph.invoke(Command(resume="Bangalore"), config=cfg)
+    assert "__interrupt__" not in res
+    assert len(assess_prompts) == 2
+    assert "previously_resolved:" in assess_prompts[1]
+    assert "Round 1 Answer: Bangalore" in assess_prompts[1]
+
+    req = res["request"]
+    assert req.role == "Java Developer"
+    assert req.seniority == "Senior"
+    assert req.work_mode == "remote"
+    assert req.location == "Bangalore"
+    assert req.country == "in"
+    assert res["clarify_rounds"] == 1
+    # Never asked for job role at any point
+    assert len(res["qa_history"]) == 1
+    assert all("role" not in q.lower() for turn in res["qa_history"] for q in turn.questions)
+
+
 

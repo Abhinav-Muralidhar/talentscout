@@ -12,6 +12,7 @@ def intake_node(state: GraphState) -> dict[str, Any]:
         "raw_request": raw_request,
         "using_saved_data": bool(state.get("using_saved_data")),
         "request": None,
+        "resolved_fields": {},
         "questions": [],
         "clarify_rounds": state.get("clarify_rounds") or 0,
         "search_plan": None,

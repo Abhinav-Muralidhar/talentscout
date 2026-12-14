@@ -32,6 +32,7 @@ class GraphState(TypedDict):
     raw_request: str
     using_saved_data: bool
     request: HiringRequest | None
+    resolved_fields: dict[str, Any]
     questions: list[str]
     answers: Annotated[list[str], operator.add]
     qa_history: Annotated[list[ClarificationTurn], operator.add]

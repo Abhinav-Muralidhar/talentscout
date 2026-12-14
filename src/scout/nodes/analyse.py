@@ -94,6 +94,19 @@ def make_analyse_node(
                 f"Excluded {len(missing_skill_posting_ids)} posting(s) missing from skill extraction after 1 retry "
                 "from the skill denominator."
             )
+        sal = analysis["salary"]
+        req_cur = sal.get("requested_currency")
+        actual_cur = sal.get("currency")
+        if (
+            sal.get("sample_size", 0) > 0
+            and req_cur
+            and actual_cur
+            and req_cur != actual_cur
+        ):
+            new_assumptions.append(
+                f"Requested currency {req_cur} differed from disclosed posting currency ({actual_cur}); "
+                f"reported pay in local {actual_cur} with no currency conversion."
+            )
 
         analysis_payload = {
             **analysis,

@@ -186,17 +186,24 @@ def _template_insight_for_key(
         text = f"Primary Adzuna search reported {entry['value']} total matches across {analysis['relevant_count']} analysed postings."
     elif metric_key == "salary.median":
         sal = analysis["salary"]
+        req_cur = sal.get("requested_currency")
+        cur = sal.get("currency")
+        cur_note = (
+            f" Reported in local {cur} (requested {req_cur}; no currency conversion)."
+            if req_cur and cur and req_cur != cur
+            else ""
+        )
         if int(sal.get("sample_size") or 0) < 5:
             text = (
-                f"Verified annual pay data is too thin to headline a median "
+                f"Verified annual pay data in {cur} is too thin to headline a median "
                 f"(disclosed in {sal['sample_size']}/{analysis['relevant_count']} postings, "
-                f"{sal['disclosure_share_pct']}%; minimum 5 required)."
+                f"{sal['disclosure_share_pct']}%; minimum 5 required).{cur_note}"
             )
         else:
             text = (
-                f"Verified annual median pay is {sal['currency']} {sal['median']:,.0f} "
-                f"(middle 50%: {sal['currency']} {sal['p25']:,.0f}-{sal['p75']:,.0f}, "
-                f"disclosure {sal['disclosure_share_pct']}%)."
+                f"Verified annual median pay is {cur} {sal['median']:,.0f} "
+                f"(middle 50%: {cur} {sal['p25']:,.0f}-{sal['p75']:,.0f}, "
+                f"disclosure {sal['disclosure_share_pct']}%).{cur_note}"
             )
     elif metric_key == "skills.top_1":
         top_skills = analysis["top_skills"]
@@ -361,23 +368,33 @@ def build_executive_summary(
     )
     sal = analysis.get("salary") or {}
     sal_n = int(sal.get("sample_size") or 0)
+    req_cur = sal.get("requested_currency")
+    actual_cur = sal.get("currency")
+    cur_diff = bool(req_cur and actual_cur and req_cur != actual_cur)
+    cur_suffix = f" in local {actual_cur} (requested {req_cur}, no conversion)" if cur_diff else ""
     if sal_n >= 5 and sal.get("median") is not None:
         pay_phrase = (
-            f"verified annual median pay is {sal['currency']} {sal['median']:,.0f} "
+            f"verified annual median pay{cur_suffix} is {actual_cur} {sal['median']:,.0f} "
             f"(n={sal_n})"
         )
     elif sal_n > 0:
         pay_phrase = (
-            f"verified pay data is too thin to headline a median "
+            f"verified pay data{cur_suffix} is too thin to headline a median "
             f"(n={sal_n}; minimum 5 required)"
         )
     else:
         pay_phrase = "no verified annual salary data was disclosed"
     sentence_2 = f"Across full descriptions, {skills_phrase}, while {pay_phrase}."
 
+    work_mode = (request.work_mode or "").strip().lower() if request else ""
+    remote_clause = (
+        " Note: JSearch filtered for remote roles, while Adzuna has no remote filter so Adzuna totals and salaries may include on-site roles."
+        if work_mode == "remote"
+        else ""
+    )
     sentence_3 = (
         f"Market outlook is rated {outlook_label} "
-        f"(Confidence: {analysis.get('outlook_confidence', 'Low')})."
+        f"(Confidence: {analysis.get('outlook_confidence', 'Low')}).{remote_clause}"
     )
     return f"{sentence_1} {sentence_2} {sentence_3}"
 
@@ -436,6 +453,24 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
         f"- **Relevant postings analysed:** {brief.relevant_count} (Confidence: {brief.demand_confidence})",
         f"- **Primary Adzuna total_matches:** {brief.total_matches if brief.total_matches is not None else 'Unavailable'}",
         f"- **Sources:** {brief.sources_breakdown or {}}",
+        *(
+            [
+                "- **Work mode:** remote (filtered via JSearch `work_from_home=true`; "
+                "Adzuna has no remote filter, so Adzuna total_matches and salaries may include on-site roles)"
+            ]
+            if (brief.request and (brief.request.work_mode or "").strip().lower() == "remote")
+            else (
+                [
+                    f"- **Work mode:** {brief.request.work_mode} "
+                    f"(no filtering applied; neither Adzuna nor JSearch supports {brief.request.work_mode} filtering)"
+                ]
+                if (
+                    brief.request
+                    and (brief.request.work_mode or "").strip().lower() in ("hybrid", "on-site")
+                )
+                else []
+            )
+        ),
         (
             f"- **Recency (dated={brief.recency.dated_count}, unknown={brief.recency.unknown_date}):** "
             f"<=24h: {brief.recency.last_24h}, <=7d: {brief.recency.last_7d}, "
@@ -479,6 +514,28 @@ def render_market_brief_markdown(brief: MarketBrief) -> str:
         lines.extend(
             [
                 f"- **Currency / Period:** {brief.salary.currency} ({brief.salary.period})",
+                *(
+                    [
+                        f"- **Currency note:** Requested {brief.salary.requested_currency}, which differed from disclosed postings; "
+                        f"reported in local {brief.salary.currency} with no currency conversion."
+                    ]
+                    if (
+                        brief.salary.requested_currency
+                        and brief.salary.currency
+                        and brief.salary.requested_currency != brief.salary.currency
+                    )
+                    else []
+                ),
+                *(
+                    [
+                        "- **Remote caveat:** Adzuna has no remote filter, so Adzuna-sourced salaries may include on-site roles."
+                    ]
+                    if (
+                        brief.request
+                        and (brief.request.work_mode or "").strip().lower() == "remote"
+                    )
+                    else []
+                ),
                 f"- **Median:** {brief.salary.currency} {brief.salary.median:,.2f}",
                 f"- **Middle 50% (P25-P75):** {brief.salary.currency} {brief.salary.p25:,.2f} - {brief.salary.p75:,.2f}",
             ]

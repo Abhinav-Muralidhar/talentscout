@@ -220,18 +220,31 @@ def _plan_calls_from_llm(
     return ordered_calls, notes, models_used
 
 
+def _record_note_once(
+    prefix: str,
+    note: str,
+    existing_assumptions: list[str],
+    new_assumptions: list[str],
+) -> None:
+    if any(a.startswith(prefix) for a in existing_assumptions) or any(
+        a.startswith(prefix) for a in new_assumptions
+    ):
+        return
+    new_assumptions.append(f"{prefix}{note}")
+
+
 def _record_cap_note_once(
     source: str,
     note: str,
     existing_assumptions: list[str],
     new_assumptions: list[str],
 ) -> None:
-    prefix = f"Skipped {source}: "
-    if any(a.startswith(prefix) for a in existing_assumptions) or any(
-        a.startswith(prefix) for a in new_assumptions
-    ):
-        return
-    new_assumptions.append(f"{prefix}{note}")
+    _record_note_once(
+        f"Skipped {source}: ",
+        note,
+        existing_assumptions,
+        new_assumptions,
+    )
 
 
 def make_search_node(
@@ -270,6 +283,24 @@ def make_search_node(
         total_matches_update: dict[str, Any] = {}
         existing_total_matches = state.get("total_matches")
         sources_succeeded = 0
+
+        work_mode = (request.work_mode or "").strip().lower()
+        jsearch_work_from_home = True if work_mode == "remote" else None
+        if work_mode == "remote":
+            _record_note_once(
+                "Remote filter scope: ",
+                "work_from_home=True passed to JSearch; Adzuna has no remote filter, "
+                "so Adzuna total_matches and salaries may include on-site roles.",
+                existing_assumptions,
+                new_assumptions,
+            )
+        elif work_mode in ("hybrid", "on-site"):
+            _record_note_once(
+                "Work mode limitation: ",
+                f"no filtering applied for '{work_mode}' (neither Adzuna nor JSearch supports {work_mode} filtering).",
+                existing_assumptions,
+                new_assumptions,
+            )
 
         for call in planned_calls:
             client = sources.get(call.source)
@@ -326,6 +357,7 @@ def make_search_node(
                     result = client.search(
                         query=f"{call.query} in {call.location}",
                         country=call.country,
+                        work_from_home=jsearch_work_from_home,
                         max_days_old=call.max_days_old,
                         max_pages=page_budget,
                     )

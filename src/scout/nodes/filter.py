@@ -28,11 +28,54 @@ _SENIORITY_WORDS: frozenset[str] = frozenset(
         "entry",
         "level",
         "mid",
+        "intermediate",
+        "graduate",
+        "trainee",
+        "fresher",
+        "apprentice",
         "i",
         "ii",
         "iii",
     }
 )
+_SENIORITY_TIERS: dict[str, int] = {
+    "intern": 0,
+    "internship": 0,
+    "trainee": 0,
+    "apprentice": 0,
+    "entry": 1,
+    "graduate": 1,
+    "fresher": 1,
+    "junior": 1,
+    "jr": 1,
+    "associate": 1,
+    "mid": 2,
+    "intermediate": 2,
+    "senior": 3,
+    "sr": 3,
+    "lead": 3,
+    "staff": 3,
+    "principal": 3,
+}
+
+
+def seniority_tiers_in_text(text: str) -> set[int]:
+    """Return explicit seniority tier IDs found in text; empty if no level is stated."""
+    tokens = re.findall(r"[a-z0-9]+", text.lower())
+    return {_SENIORITY_TIERS[tok] for tok in tokens if tok in _SENIORITY_TIERS}
+
+
+def is_seniority_compatible(title: str, requested_seniority: str | None) -> bool:
+    """Reject clearly mismatched levels, but keep titles that state no seniority level."""
+    if not requested_seniority or not requested_seniority.strip():
+        return True
+    req_tiers = seniority_tiers_in_text(requested_seniority)
+    if not req_tiers:
+        return True
+    title_tiers = seniority_tiers_in_text(title)
+    if not title_tiers:
+        return True
+    return bool(req_tiers & title_tiers)
 
 
 def _core_tokens(phrase: str) -> list[str]:
@@ -44,8 +87,11 @@ def _core_tokens(phrase: str) -> list[str]:
 def matches_role_or_variant(
     title: str,
     phrases: list[str],
+    seniority: str | None = None,
 ) -> bool:
-    """Fallback matcher: require all core tokens of role or a planned variant."""
+    """Fallback matcher: match role/variant core tokens and reject mismatched seniority."""
+    if not is_seniority_compatible(title, seniority):
+        return False
     title_tokens = set(re.findall(r"[a-z0-9]+", title.lower()))
     for phrase in phrases:
         core = _core_tokens(phrase)
@@ -66,7 +112,7 @@ def _keyword_relevant_postings(
     return [
         posting
         for posting in postings
-        if matches_role_or_variant(posting.title, phrases)
+        if matches_role_or_variant(posting.title, phrases, seniority=request.seniority)
     ]
 
 
@@ -83,11 +129,18 @@ def _invoke_relevance_batch(
         key_to_posting[short_key] = posting
         titles_payload.append({"key": short_key, "title": posting.title})
 
+    seniority_rule = (
+        f"Reject titles that state a clearly mismatched seniority level relative to SENIORITY ({request.seniority}), "
+        "but keep matching levels and titles that state no seniority level.\n"
+        if request.seniority
+        else "Accept seniority modifiers within the same role family.\n"
+    )
     prompt = (
         "Evaluate whether each job title belongs to the SAME role family as TARGET_ROLE "
         "(not merely related roles or adjacent functions).\n"
-        "Accept seniority, domain, or tool modifiers within the same role family; "
+        "Accept domain or tool modifiers within the same role family; "
         "reject adjacent roles from a different role family.\n"
+        f"{seniority_rule}"
         "Return one decision for every input key (p1, p2, ...) using its exact key.\n"
         f"TARGET_ROLE: {request.role}\n"
         f"SENIORITY: {request.seniority or 'any'}\n"
@@ -184,11 +237,15 @@ def make_filter_node(llm: ScoutLLM):
             for posting in deduped:
                 pid = (posting.source, posting.id)
                 if pid in verdicts_by_pid:
-                    if verdicts_by_pid[pid]:
+                    if verdicts_by_pid[pid] and is_seniority_compatible(
+                        posting.title, request.seniority
+                    ):
                         relevant.append(posting)
                 else:
                     missing_fallback_count += 1
-                    if matches_role_or_variant(posting.title, phrases):
+                    if matches_role_or_variant(
+                        posting.title, phrases, seniority=request.seniority
+                    ):
                         relevant.append(posting)
 
             if missing_fallback_count > 0:

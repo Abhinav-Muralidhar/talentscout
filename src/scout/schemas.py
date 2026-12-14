@@ -207,6 +207,7 @@ class SalaryStats(BaseModel):
     sample_size: int = Field(default=0, ge=0)
     disclosure_share_pct: float = Field(default=0.0, ge=0.0)
     currency: str | None = None
+    requested_currency: str | None = None
     period: str = "annual"
     median: float | None = None
     p25: float | None = None

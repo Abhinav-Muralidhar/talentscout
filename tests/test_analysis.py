@@ -26,7 +26,7 @@ from scout.domain.skills import (
     truncate_description,
 )
 from scout.nodes.analyse import make_analyse_node
-from scout.nodes.filter import matches_role_or_variant
+from scout.nodes.filter import is_seniority_compatible, matches_role_or_variant
 from scout.nodes.skills import make_extract_skills_batch_node
 from scout.schemas import (
     ExtractedPostingSkills,
@@ -714,3 +714,79 @@ def test_outlook_confidence_capped_at_medium_and_stale_phrase_rejected() -> None
     assert "older than 21 days" in accepted[0].text
     assert "stale days" not in accepted[0].text.lower()
     assert "within 21 days" in accepted[0].what_this_means
+
+
+def test_seniority_level_matching_rejects_mismatch_keeps_unstated() -> None:
+    assert is_seniority_compatible("Senior Java Developer", "Senior") is True
+    assert is_seniority_compatible("Sr. Java Developer", "Senior") is True
+    assert is_seniority_compatible("Java Developer", "Senior") is True
+    assert is_seniority_compatible("Junior Java Developer", "Senior") is False
+    assert is_seniority_compatible("Java Developer Intern", "Senior") is False
+    assert is_seniority_compatible("Mid-Level Java Developer", "Senior") is False
+    assert is_seniority_compatible("Entry Level Java Developer", "Senior") is False
+
+    phrases = ["Senior Java Developer"]
+    assert matches_role_or_variant("Java Developer", phrases, seniority="Senior") is True
+    assert matches_role_or_variant("Senior Java Developer", phrases, seniority="Senior") is True
+    assert matches_role_or_variant("Junior Java Developer", phrases, seniority="Senior") is False
+    assert matches_role_or_variant("Senior Java Developer", ["Junior Java Developer"], seniority="Junior") is False
+
+
+def test_currency_mismatch_reports_local_currency_without_dropping_salaries() -> None:
+    postings = [
+        _posting(
+            f"p{i}",
+            salary_min=1_000_000,
+            salary_max=1_000_000,
+            currency="INR",
+            salary_period="annual",
+        )
+        for i in range(6)
+    ]
+    req = HiringRequest(
+        role="Data Analyst",
+        country="in",
+        location="Bangalore",
+        currency="USD",
+    )
+    analyse = make_analyse_node(ScoutConfig())
+    analysed = analyse(
+        {
+            "request": req,
+            "postings": postings,
+            "relevant_postings": postings,
+            "skill_batches": [],
+        }
+    )
+    metrics = analysed["analysis_metrics"]
+    assert metrics["salary"]["sample_size"] == 6
+    assert metrics["salary"]["currency"] == "INR"
+    assert metrics["salary"]["requested_currency"] == "USD"
+    assert metrics["salary"]["median"] == 1_000_000.0
+    assert any(
+        "Requested currency USD differed from disclosed posting currency (INR)" in a
+        and "no currency conversion" in a
+        for a in analysed["assumptions"]
+    )
+
+    summary = build_executive_summary(metrics, req)
+    assert "INR 1,000,000" in summary
+    assert "requested USD, no conversion" in summary
+
+    templated = build_template_insights(metrics, req)
+    sal_insight = next(i for i in templated if i.metric_key == "salary.median")
+    assert "INR 1,000,000" in sal_insight.text
+    assert "no currency conversion" in sal_insight.text
+
+    brief = build_market_brief_model(
+        request=req,
+        analysis=metrics,
+        outlook_reason=metrics["outlook_reason"],
+        executive_summary=summary,
+        insights=templated,
+        rejected_keys=[],
+        run_notes=RunNotes(postings_analysed=6, assumptions=analysed["assumptions"]),
+        generated_at="2026-12-14T00:00:00+00:00",
+    )
+    md = render_market_brief_markdown(brief)
+    assert "**Currency note:** Requested USD, which differed from disclosed postings; reported in local INR with no currency conversion." in md
