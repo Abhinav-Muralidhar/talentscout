@@ -19,6 +19,3 @@ Because Adzuna returns `total_matches` and annual salaries with 500-character sn
 
 ## 4. What's Next
 I would add a 20–30 posting hand-labelled dataset to measure relevance and skill precision/recall, replace `MemorySaver` with a SQLite/Postgres checkpointer, add a second salary source with FX normalization, and calibrate outlook thresholds against real time-to-fill data.
-
----
-*First LangGraph project. Built with AI coding assistance (Antigravity); I reviewed, debugged and tested every component.*

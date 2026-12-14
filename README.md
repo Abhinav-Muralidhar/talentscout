@@ -1,10 +1,23 @@
 # Talent Market Scout Agent
 
-A Python 3.11+ LangGraph and LangChain agent that turns a natural-language hiring request (such as `"Data Analyst, Bangalore"` or `"Engineer, Texas"`) into an auditable JSON + Markdown talent market brief under `outputs/`.
+Talent Market Scout is a Python 3.11+ LangGraph and LangChain agent that turns a natural-language hiring request (such as `"Data Analyst, Bangalore"` or `"Engineer, Texas"`) into an auditable JSON + Markdown talent market brief under `outputs/`, clarifying missing or ambiguous inputs via `interrupt()`, querying Adzuna and OpenWeb Ninja JSearch, extracting grounded skills via LangGraph `Send`, and computing every numeric metric deterministically in Python while limiting the LLM to narrative text.
 
-All numeric statistics (deduplication counts, skill frequencies, salary medians/percentiles, employer counts, recency buckets, confidence tiers, outlook rules, and `"What this means"` CSM action lines) are computed in Python—the LLM never computes numbers.
+**Reviewer quick look:** [Sample 1 — clear request](samples/01_clear_request/brief.md) ([JSON](samples/01_clear_request/brief.json)) · [Sample 2 — ambiguous request with clarification](samples/02_ambiguous_request/brief.md) ([JSON](samples/02_ambiguous_request/brief.json)) · [1-Page Technical Write-Up](WRITEUP.md)
 
-See [WRITEUP.md](WRITEUP.md) for the 1-page technical design note (architecture, human-in-the-loop, failure modes, and next steps).
+**Quickstart (fresh clone, using `.env.example` only — no real API keys required to run tests):**
+
+```powershell
+# Windows (PowerShell) — macOS/Linux: replace venv activate and Copy-Item with `source .venv/bin/activate` and `cp`
+git clone https://github.com/Abhinav-Muralidhar/talentscout.git
+cd talentscout
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+Copy-Item .env.example .env
+pytest -v
+```
+
+> **Offline / saved-data note:** `--offline` and `--saved-jobs` read `.cache/probe/` (`adzuna_raw.json`, `jsearch_raw.json`), which is gitignored and absent in a fresh clone; running `python -m scout.cli "Data Analyst, Bangalore" --offline` on a fresh clone returns `0` relevant postings (`source client not configured`). Full live runs require real keys in `.env`; see [`samples/`](samples/01_clear_request/brief.md) for committed real-run outputs.
 
 ---
 
@@ -165,7 +178,7 @@ Two captured runs live under `samples/`, each containing both `brief.md` and `br
 
 2. **[`samples/02_ambiguous_request/`](samples/02_ambiguous_request/brief.md)** ([`brief.json`](samples/02_ambiguous_request/brief.json)) — Request: `"Engineer, Texas"` -> clarified as `"Software engineer, Austin"`
    - Interrupted in Round 1 to clarify both the engineering specialism and statewide vs. city scope; `1243` primary Adzuna `total_matches`, `69` relevant postings (`50` Adzuna, `19` JSearch), `15` full descriptions analysed, and `5` verified annual salaries (`USD 150,000 - 200,000`, median `USD 188,000`, `Confidence: Low`).
-   - Also illustrates resilience under partial failures: Gemini errors (`GoogleAPIError`) triggered Groq fallback on multiple steps, and one skill batch (`skill batch 3`) failed on both models (`token-limit error` on Groq) and was excluded while the remaining batches completed the brief.
+   - Also illustrates resilience under partial failures: Gemini failed with `GoogleAPIError` triggering Groq fallback across multiple steps, and `skill batch 3` failed on both providers (`GoogleAPIError` on Gemini, `token-limit error` on Groq) and was excluded while the remaining batches completed the brief.
 
 ---
 
@@ -201,10 +214,10 @@ Outlook confidence is capped at **`Medium`** (`Low` if `< 10` relevant postings,
 - **Adzuna 500-char snippets**: Adzuna returns ~500-character snippets (`adzuna_snippet_max_length = 500`), so Adzuna postings are excluded from skill extraction. Skill frequencies are measured solely over full job descriptions (from JSearch), and the exact denominator is reported (`full_descriptions_analysed`).
 - **Small skill and salary samples**: Per-run quotas (`adzuna_max_calls_per_run=3`, `jsearch_max_credits_per_run=5`) intentionally limit sample size. Compensation stats also discard predicted salaries (`salary_is_predicted`), non-positive values, missing currencies, and non-annual periods. When fewer than `5` verified salaries remain, summary and insights state pay data is too thin without headlining a median, and **Recommendations** omits the salary band.
 - **Outlook is an untested demand-only heuristic**: Ratings (`Hard to fill` / `Competitive` / `Favourable`) rely solely on job-posting counts, distinct employers, and posting age—with zero talent-supply, applicant-flow, or hire-rate data—and have not been validated against recruiting outcomes.
-- **Free-tier model errors and Groq token limits can drop a skill batch**: Free-tier rate limits or transient Gemini failures trigger fallback to Groq (`openai/gpt-oss-120b`), where large skill batches can hit token-limit / HTTP `413` errors and fail both providers (for example, `skill batch 3` in `samples/02_ambiguous_request`). Failed batches or postings still missing after one retry are recorded in `RunNotes` and excluded from the skill denominator rather than crashing the run.
+- **Free-tier model errors and Groq token limits can drop a skill batch**: Transient primary failures trigger fallback to Groq (`openai/gpt-oss-120b`), where large skill batches can hit Groq token-limit / HTTP `413` errors and fail both providers (in `samples/02_ambiguous_request`, `skill batch 3` failed on both providers—`GoogleAPIError` on Gemini and `token-limit error` on Groq). Failed batches or postings still missing after one retry are recorded in `RunNotes` and excluded from the skill denominator rather than crashing the run.
 - **Checkpoints are in memory**: The compiled graph uses LangGraph `MemorySaver` (`src/scout/graph.py`), so clarification `thread_id` checkpoints exist only in RAM for the current process and do not survive restarts.
 - **No currency conversion**: `compute_salary_stats` selects either the requested `currency` or the most common disclosed currency and excludes postings in other currencies (`excluded_other_currency`) without FX conversion.
-- **Partial preference filtering**: Seniority is included in the initial query and relevance check (dropped when broadening); remote mode filters JSearch via `work_from_home`, whereas Adzuna has no remote filter and hybrid/on-site modes are not filtered at the API level.
+- **Partial preference filtering**: Seniority is included in the initial query and relevance check (keeping titles that state no level; dropped from search queries when broadening); remote mode filters JSearch via `work_from_home`, whereas Adzuna has no remote filter and hybrid/on-site modes are not filtered at the API level.
 - **Code sometimes adds a search call the model missed**: If the LLM's `search_jobs` tool output omits `adzuna` or `jsearch` (or supplies invalid arguments), `src/scout/nodes/search.py` injects the missing planned query directly from `SearchPlan` and logs `"search: added missing planned source call to match SearchPlan."` in assumptions.
 - **Live APIs untested in automated tests**: The 99 `pytest` tests use fake LLMs (`FakeScoutLLM`) and `httpx.MockTransport` HTTP stubs; live Adzuna, JSearch, Gemini, and Groq calls (including `scripts/smoke_groq.py`) are not executed by `pytest`.
 
