@@ -4,6 +4,8 @@ A Python 3.11+ LangGraph and LangChain agent that turns a natural-language hirin
 
 All numeric statistics (deduplication counts, skill frequencies, salary medians/percentiles, employer counts, recency buckets, confidence tiers, outlook rules, and `"What this means"` CSM action lines) are computed in Python—the LLM never computes numbers.
 
+See [WRITEUP.md](WRITEUP.md) for the 1-page technical design note (architecture, human-in-the-loop, failure modes, and next steps).
+
 ---
 
 ## What It Does
@@ -56,7 +58,7 @@ Requires **Python 3.11 or newer** (`requires-python >= "3.11"` in `pyproject.tom
 ### Windows (PowerShell)
 
 ```powershell
-git clone <your-repo-url>
+git clone https://github.com/Abhinav-Muralidhar/talentscout.git
 cd talentscout
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -67,7 +69,7 @@ Copy-Item .env.example .env
 ### macOS / Linux (bash/zsh)
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Abhinav-Muralidhar/talentscout.git
 cd talentscout
 python3 -m venv .venv
 source .venv/bin/activate
@@ -95,7 +97,7 @@ Defined in `.env.example`:
 | --- | --- | --- | --- |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna Jobs API | Register an app on the [Adzuna Developer Portal](https://developer.adzuna.com/) | Primary `total_matches`, job counts, and disclosed salary bounds (default caps: `3` calls/run, `5`/min, `25`/month) |
 | `ADZUNA_ALREADY_USED` | Local config (optional, default `0`) | Count of Adzuna calls already spent this month | Seeds the monthly usage ledger baseline so remaining quota is respected |
-| `JSEARCH_API_KEY` | OpenWeb Ninja JSearch | Subscribe and copy your key from [OpenWeb Ninja JSearch](https://api.openwebninja.com/) (`x-api-key` on `/search-v2`) | Full job descriptions used for skill extraction (default caps: `2` pages/search, `5` credits/run, `200`/month) |
+| `JSEARCH_API_KEY` | OpenWeb Ninja JSearch | Subscribe and copy your key from [OpenWeb Ninja JSearch](https://app.openwebninja.com/api/jsearch) (`x-api-key` on `/search-v2`) | Full job descriptions used for skill extraction (default caps: `2` pages/search, `5` credits/run, `200`/month) |
 | `GOOGLE_API_KEY` | Google AI Studio | Create a key in [Google AI Studio](https://aistudio.google.com/) | Primary LLM (`gemini-3.5-flash-lite`) |
 | `GROQ_API_KEY` | Groq | Create a key in the [Groq Console](https://console.groq.com/) | Fallback LLM (`openai/gpt-oss-120b` with `json_schema` structured output) |
 
@@ -125,7 +127,7 @@ python -m scout.cli "Data Analyst, Bangalore" --fake-llm
 python -m scout.cli "Data Analyst, Bangalore" --offline
 ```
 
-> **Note on `--saved-jobs` and `--offline`:** Both modes read `.cache/probe/adzuna_raw.json` and `.cache/probe/jsearch_raw.json` without writing to `.cache/usage_ledger.json`, and prefix the CLI summary with `[SAVED DATA - NOT LIVE]`. Because `.cache/` is gitignored, **a fresh clone lacks `.cache/probe/`**. To populate that local probe cache (spends at most 1 live call per source on first run; subsequent runs read the saved files), run:
+> **Note on `--saved-jobs`, `--offline`, and fresh clones:** Both `--saved-jobs` and `--offline` need `.cache/probe/` (`adzuna_raw.json` and `jsearch_raw.json`), which is gitignored and not in the repository. A fresh clone running `--offline` shows `0` relevant postings (with `source client not configured` errors), while live runs require the API keys in `.env`. See [`samples/`](samples/01_clear_request/brief.md) for the committed real-run outputs. To populate `.cache/probe/` locally (spends at most 1 live call per source on first run; subsequent runs read saved files), run:
 >
 > ```bash
 > python scripts/probe_sources.py
@@ -202,8 +204,9 @@ Outlook confidence is capped at **`Medium`** (`Low` if `< 10` relevant postings,
 - **Free-tier model errors and Groq token limits can drop a skill batch**: Free-tier rate limits or transient Gemini failures trigger fallback to Groq (`openai/gpt-oss-120b`), where large skill batches can hit token-limit / HTTP `413` errors and fail both providers (for example, `skill batch 3` in `samples/02_ambiguous_request`). Failed batches or postings still missing after one retry are recorded in `RunNotes` and excluded from the skill denominator rather than crashing the run.
 - **Checkpoints are in memory**: The compiled graph uses LangGraph `MemorySaver` (`src/scout/graph.py`), so clarification `thread_id` checkpoints exist only in RAM for the current process and do not survive restarts.
 - **No currency conversion**: `compute_salary_stats` selects either the requested `currency` or the most common disclosed currency and excludes postings in other currencies (`excluded_other_currency`) without FX conversion.
+- **Partial preference filtering**: Seniority is included in the initial query and relevance check (dropped when broadening); remote mode filters JSearch via `work_from_home`, whereas Adzuna has no remote filter and hybrid/on-site modes are not filtered at the API level.
 - **Code sometimes adds a search call the model missed**: If the LLM's `search_jobs` tool output omits `adzuna` or `jsearch` (or supplies invalid arguments), `src/scout/nodes/search.py` injects the missing planned query directly from `SearchPlan` and logs `"search: added missing planned source call to match SearchPlan."` in assumptions.
-- **Live APIs untested in automated CI**: The 90 `pytest` tests use fake LLMs (`FakeScoutLLM`) and `httpx.MockTransport` HTTP stubs; live Adzuna, JSearch, Gemini, and Groq calls (including `scripts/smoke_groq.py`) are not executed by `pytest`.
+- **Live APIs untested in automated tests**: The 99 `pytest` tests use fake LLMs (`FakeScoutLLM`) and `httpx.MockTransport` HTTP stubs; live Adzuna, JSearch, Gemini, and Groq calls (including `scripts/smoke_groq.py`) are not executed by `pytest`.
 
 ---
 
