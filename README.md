@@ -139,6 +139,20 @@ python scripts/smoke_groq.py
 
 ---
 
+## Running the Streamlit UI
+
+Launch the minimal web UI (`app.py`):
+
+```bash
+streamlit run app.py
+```
+
+- **"Use saved data"** is checked by default (reads `.cache/probe/` instead of live job APIs; requires live `GOOGLE_API_KEY` and/or `GROQ_API_KEY`, plus existing local `.cache/probe/` files). Uncheck it to run against live Adzuna/JSearch APIs.
+- Ambiguous requests pause to show clarification questions and an answer box, resuming on the same LangGraph `thread_id`, `MemorySaver` checkpointer, and compiled graph stored in `st.session_state`.
+- Completed runs display the Markdown brief and a **Download JSON** button.
+
+---
+
 ## Included Samples
 
 Two captured runs live under `samples/`, each containing both `brief.md` and `brief.json`:
